@@ -88,7 +88,8 @@ if (!prepOnly) {
   });
   writeFileSync(join(outDir, 'dossier.json'), dossier);
   process.stdout.write(
-    `token-radar: ${payload.counts.total} protocols -> ${payload.counts.ranked} ranked (${payload.counts.watchlist} watchlist + ${payload.counts.early} early), ${payload.counts.live} live, ${payload.counts.excluded} excluded\n` +
+    `token-radar: ${payload.counts.total} protocols -> ${payload.counts.ranked} ranked (${payload.counts.watchlist} wl + ${payload.counts.expanded} exp + ${payload.counts.early} early), ${payload.counts.live} live (${payload.counts.live_entities} entities), ${payload.counts.excluded} excluded\n` +
+      `token-radar: LOO R2=${payload.validation.loo_r2} (flat=${payload.validation.flat_r2}), MdAPE=${payload.validation.loo_mdape_pct}%, P(tok) AUC=${payload.validation.odds_cv_auc}, verdicts=${payload.counts.verdict_strong}/${payload.counts.verdict_selective}/${payload.counts.verdict_skip}\n` +
       `token-radar: wrote board.json, data.js, ${dashFiles.length} dashboard files, ${shotFiles.length} screenshots, dossier.json (${dossier.length} bytes)\n`,
   );
 } else {

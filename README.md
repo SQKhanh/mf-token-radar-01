@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/token-radar-01/SQKhanh/mf-token-radar-01/rank.svg)](https://make.fun/bounty/token-radar-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
 [![reward](https://make.fun/badge/token-radar-01/SQKhanh/mf-token-radar-01/reward.svg)](https://make.fun/bounty/token-radar-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
 
-Empirical Bayes pre-token DeFi launch radar built for Node 22 (standard library only). It partitions all 758 protocols in the sealed DefiLlama snapshot (`40` watchlist + `138` clean early `<$50M` candidates = `178` ranked pre-token rows, `416` live-token comps, and `164` audited exclusions), calibrates category valuation multiples from live market-cap-to-TVL peers, generates chain-aware 6-step farm playbooks with explicit gas and time budgets, and outputs a static zero-network dashboard and canonical `dossier.json`.
+Empirical Power-Law + Token Odds (`radar-eb-v3`) launch radar built for Node 22 (standard library only). It partitions all 758 DefiLlama snapshot protocols into 4 transparent lanes (`40` watchlist + `17` expanded `>=$50M` + `134` early `<$50M` = `191` ranked pre-token rows, `416` live-token comps, and `151` audited exclusions), fits a Huber-weighted log-log valuation curve with category Empirical Bayes residuals validated by 95-fold Leave-One-Out CV (`R² = +0.106` vs `-0.105` flat `0.25x`), multiplies by 5-fold-validated token launch odds `P(token)` (`AUC = 0.718`), pairs every row with its 4 nearest symbol-aggregated live peers and a costed 6-step day-by-day farm schedule (`Strong Farm` / `Selective` / `Skip`), and emits a static zero-network dashboard and canonical `dossier.json`.
 
 ## Run it
 
