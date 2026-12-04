@@ -1,4 +1,4 @@
-// Entrypoint for token-radar-01 (Node 22, standard library only).
+// Entrypoint for token-radar-01 (radar-v5, Node 22, standard library only).
 // Shares dashboard/model.js identically with the static dashboard, emits board.json,
 // data.js, dashboard/audit.json, copies dashboard/ and screenshots/, and writes dossier.json.
 
