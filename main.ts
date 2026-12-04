@@ -1,18 +1,24 @@
 // Entrypoint for token-radar-01 (Node 22, standard library only).
-// Reads /input/snapshot.json, scores pre-token protocols via Empirical Bayes comps,
-// writes /output/board.json, /output/data.js, copies dashboard/ and screenshots/,
-// and emits canonical /output/dossier.json via vendor/makefun-board.ts.
+// Shares dashboard/model.js identically with the static dashboard, emits board.json,
+// data.js, dashboard/audit.json, copies dashboard/ and screenshots/, and writes dossier.json.
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildRadarOutput, byCodeUnit, parseSnapshot, validateBoard } from './lib/radar.ts';
 import { buildDossier } from './vendor/makefun-board.ts';
 
 const ROOT_DIR = fileURLToPath(new URL('.', import.meta.url));
+const require = createRequire(import.meta.url);
+const RadarModel = require('./dashboard/model.js');
+
 const TEXT_MAX_BYTES = 65_536;
 const SCREENSHOT_CAPS = { max: 4, max_bytes: 524_288 };
 const DASHBOARD_CAPS = { max_files: 400, max_bytes: 4_194_304 };
+
+function byCodeUnit(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
 
 function readArg(name: string, fallback: string): string {
   const flag = `--${name}`;
@@ -57,9 +63,9 @@ if (!existsSync(inputFile)) {
 const outDir = readArg('output', process.env.MAKEFUN_OUTPUT_DIR ?? '/output');
 const prepOnly = hasFlag('prep-only');
 
-const snapshot = parseSnapshot(readFileSync(inputFile, 'utf8'));
-const { board, payload } = buildRadarOutput(snapshot);
-const issue = validateBoard(board, snapshot);
+const snapshot = JSON.parse(readFileSync(inputFile, 'utf8'));
+const { board, payload, audit } = RadarModel.buildRadar(snapshot);
+const issue: string | null = RadarModel.verifyBoardIntegrity(board, snapshot);
 if (issue !== null) {
   process.stderr.write(`token-radar: gate validation failed: ${issue}\n`);
   process.exit(1);
@@ -70,6 +76,7 @@ writeFileSync(join(outDir, 'board.json'), `${JSON.stringify({ rows: board })}\n`
 writeFileSync(join(outDir, 'data.js'), `window.TOKEN_RADAR=${JSON.stringify(payload)};\n`);
 
 const dashFiles = copyDirDeterministic(join(ROOT_DIR, 'dashboard'), join(outDir, 'dashboard'));
+writeFileSync(join(outDir, 'dashboard', 'audit.json'), `${JSON.stringify(audit)}\n`);
 const shotFiles = copyDirDeterministic(join(ROOT_DIR, 'screenshots'), join(outDir, 'screenshots'));
 
 if (!prepOnly) {
@@ -88,12 +95,10 @@ if (!prepOnly) {
   });
   writeFileSync(join(outDir, 'dossier.json'), dossier);
   process.stdout.write(
-    `token-radar: ${payload.counts.total} protocols -> ${payload.counts.ranked} ranked (${payload.counts.watchlist} wl + ${payload.counts.expanded} exp + ${payload.counts.early} early), ${payload.counts.live} live (${payload.counts.live_entities} entities), ${payload.counts.excluded} excluded\n` +
-      `token-radar: LOO R2=${payload.validation.loo_r2} (flat=${payload.validation.flat_r2}), MdAPE=${payload.validation.loo_mdape_pct}%, P(tok) AUC=${payload.validation.odds_cv_auc}, verdicts=${payload.counts.verdict_strong}/${payload.counts.verdict_selective}/${payload.counts.verdict_skip}\n` +
-      `token-radar: wrote board.json, data.js, ${dashFiles.length} dashboard files, ${shotFiles.length} screenshots, dossier.json (${dossier.length} bytes)\n`,
+    `token-radar: ${payload.counts.total} -> ${payload.counts.ranked} ranked (${payload.counts.watchlist} wl + ${payload.counts.expanded} exp + ${payload.counts.early} early), ${payload.counts.live} live, ${payload.counts.excluded} excluded\n` +
+      `token-radar: LOO=${payload.validation.val_final.loo_medf}x (starter=${payload.validation.val_starter.loo_medf}x), WF=${payload.validation.val_final.wf_medf}x, placebo_pass=${payload.placebo_control.passed}\n` +
+      `token-radar: dossier.json ${dossier.length} bytes (${dashFiles.length + 1} dashboard files, ${shotFiles.length} screenshots)\n`,
   );
 } else {
-  process.stdout.write(
-    `token-radar: prep-only wrote board.json, data.js, and ${dashFiles.length} dashboard files to ${outDir}\n`,
-  );
+  process.stdout.write(`token-radar: prep-only wrote board.json, data.js, and dashboard/audit.json to ${outDir}\n`);
 }
