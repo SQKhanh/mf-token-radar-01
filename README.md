@@ -6,21 +6,21 @@
 
 Pre-token DeFi launch radar and deterministic airdrop allocator built from the sealed `2026-11-14` snapshot (`758` protocols).
 
-## Architecture & Methodology (`radar-v3`)
+## Architecture & Methodology (`radar-v4`)
 
-All valuation, validation, placebo, peer-matching, and costed farm-waterfall logic lives in a single shared module ([`dashboard/model.js`](dashboard/model.js)) executed identically by Node (`main.ts`) and the offline dashboard (`dashboard/index.html`) — keeping total dashboard text under `64 KiB` (`0` truncated lines in `dossier.json`):
+All valuation, validation, 9-seed placebo, peer-matching, caveat tagging, and costed farm-waterfall logic lives in a single shared UMD module ([`dashboard/model.js`](dashboard/model.js)) executed identically by Node (`main.ts`) and the offline dashboard (`dashboard/index.html`) — keeping total dashboard text at `63,471` bytes (`0` truncated lines in `dossier.json`, total `dossier.json = 345.9 KiB`):
 
-1. **Full 758-Protocol 4-Lane Ledger:**
-   - **Watchlist (`40/40`, `>=$50M`):** Full coverage of every unlaunched non-bridge/non-CEX candidate above the snapshot floor.
-   - **Expanded (`17`, `>=$50M`):** Additional qualifying pre-token protocols meeting the floor (including derivatives/chain/infra candidates omitted from the 40-item watchlist slice).
-   - **Early Farmable (`134`, `<$50M`):** Sub-floor pre-token protocols ranked alongside Watchlist & Expanded (`191` ranked rows total).
-   - **Live Comps (`416`) & Excluded (`151`):** Every live-token peer and bridge/staked-wrapper/CEX exclusion explicitly labeled with its deterministic audit reason.
-2. **Dual Held-Out Power-Law Valuation (`E[Val | token]`) & `P(token)`:**
-   - Cleans symbol-aggregated live peers in `0.01 <= mcap / agg_tvl <= 10.0` (`85/95` clean peers) to prevent micro-float mega-TVL distortion.
-   - Evaluates every feature with **both** `85`-fold LOO-CV and `38`-protocol Temporal Walk-Forward CV on `listed_at`, retaining only features that improve both (`log10(TVL)` power-law `TVL^0.61` + clamped `change_7d` -> **LOO `2.91x` (`R² 0.325`)**, **Walk-Forward `2.17x` (`R² 0.310`)** vs `3.87x` / `3.69x` starter baseline), while rejecting `age`, `chains`, and `category EB` and confirming a deterministic FNV-1a **Placebo control fails** both tests.
-   - Combines `E[Val | token]` with a dual-CV calibrated **Token Odds** model `P(token)` (`Cat EB + Age + TVL + Chains`: **5-Fold AUC `0.715`**, **Walk-Forward Brier `0.224`** vs `0.287` base; placebo fails) -> `Expected Launch Value = P(token) * E[Val | token]`.
-3. **Costed Net EV Farm Waterfalls (`$/hr` & 8-Step Schedule):**
-   - Computes per-protocol capital allocation, optimal low-fee execution chain, `Gross Airdrop EV - Gas - Opportunity Drag - Risk Haircut = Net EV ($)` and `Net $/hr`, classifying opportunities into `Strong Farm` (`54`), `Selective` (`104`), and `Skip` (`33`) with concrete 8-step day-by-day execution schedules and nearest symbol-aggregated live comps.
+1. **Complete 758-Protocol 4-Lane Ledger:**
+   - **Watchlist (`40/40`, `>=$50M`):** Full coverage of every unlaunched candidate in `snapshot.watchlist`, paired with data-driven category caveats (`Curator vault`, `Unverified on DL`, `Infra / DL null`) where DefiLlama records `gecko_id: null` or curated-vault structures.
+   - **Expanded (`17`, `>=$50M`) & Early (`134`, `<$50M`):** `191` ranked rows total, plus `416` Live Comps and `151` deterministically excluded records.
+2. **All-95 Blind Evaluation & Huber Power-Law (`E[Val | token]`):**
+   - Evaluates LOO-CV across **all `95/95`** symbol-aggregated live peers and Walk-Forward CV across **all `47`** later dated peers (**zero test filtering**); robust Huber IRLS (`delta=0.5`) and `[0.01, 10]` ratio trimming are applied strictly **inside training folds only**.
+   - Retains only `log10(TVL)` power-law (`TVL^0.57`: LOO `MAE 4.35x`, `Med 3.22x`, `R² 0.106` vs `4.43x`/`5.16x` starter; WF `MAE 4.16x`, `Huber 0.213`), rejecting `change_7d`, `listed_at Age`, `log2(Chains)`, and `Category EB`.
+3. **Step-by-Step `P(token)` Ablation & 9-Seed Placebo Control:**
+   - Ablates features individually (`n=435`, WF `n=189`) with per-fold mean AUC (`Base Rate = 0.5000` -> `+ Category EB 0.6301` -> `+ Age 0.7018` -> `+ log10(TVL) 0.7204` KEEP -> `+ log2(Chains) 0.7201` REJECT).
+   - 9-seed slug-hash **Placebo control fails** both `E[Val|tok]` (`MAE 4.39x`, `WF 4.26x`) and `P(token)` (`AUC 0.7191`, `WF Brier 0.2278`).
+4. **Costed Net EV Waterfalls (`$/hr` & 8-Step Schedule):**
+   - Displays visual stacked waterfall splits (`Gross EV` -> `Gas` -> `Opp Drag` -> `Risk Cut` -> `Net Retained`), `$/hr`, nearest train-band comps, and 8-step day-by-day execution plans (`66 Strong Farm · 91 Selective · 34 Skip`).
 
 ## Run Locally
 

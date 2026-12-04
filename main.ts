@@ -96,7 +96,7 @@ if (!prepOnly) {
   writeFileSync(join(outDir, 'dossier.json'), dossier);
   process.stdout.write(
     `token-radar: ${payload.counts.total} -> ${payload.counts.ranked} ranked (${payload.counts.watchlist} wl + ${payload.counts.expanded} exp + ${payload.counts.early} early), ${payload.counts.live} live, ${payload.counts.excluded} excluded\n` +
-      `token-radar: LOO=${payload.validation.val_final.loo_medf}x (starter=${payload.validation.val_starter.loo_medf}x), WF=${payload.validation.val_final.wf_medf}x, placebo_pass=${payload.placebo_control.passed}\n` +
+      `token-radar: LOO95=${payload.validation.val_final.loo_medf}x (MAE ${payload.validation.val_final.loo_mae}x vs ${payload.validation.val_starter.loo_mae}x), WF${payload.validation.wf_val_n}=${payload.validation.val_final.wf_medf}x (MAE ${payload.validation.val_final.wf_mae}x), placebo_pass=${payload.placebo_control.passed}\n` +
       `token-radar: dossier.json ${dossier.length} bytes (${dashFiles.length + 1} dashboard files, ${shotFiles.length} screenshots)\n`,
   );
 } else {
