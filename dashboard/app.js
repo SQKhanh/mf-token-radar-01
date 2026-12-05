@@ -1,200 +1,301 @@
-// Token Launch Radar v4 — Offline Dashboard UI sharing window.RadarModel.
-(function(){'use strict';
-var D=window.TOKEN_RADAR,RM=window.RadarModel;if(!D||!RM)return;
-var app=document.getElementById('app'),DEF_P=Object.assign({},D.params),DEF_C=Object.assign({},D.curve);
-var st={tab:'pre-token',tier:'all',verdict:'all',category:'all',chain:'all',q:'',sort:'implied',dir:-1,selected:null,sandbox:false,capScale:1,params:Object.assign({},D.params),curve:Object.assign({},D.curve)};
-var el=(t,a,...ch)=>{var n=document.createElement(t);if(a)Object.keys(a).forEach(k=>{if(k==='class')n.className=a[k];else if(k==='text')n.textContent=a[k];else if(k.startsWith('on'))n.addEventListener(k.slice(2),a[k]);else if(a[k]!=null)n.setAttribute(k,a[k]);});ch.flat().forEach(c=>{if(c!=null)n.appendChild(typeof c==='string'?document.createTextNode(c):c);});return n;};
-var svg=(t,a,...ch)=>{var n=document.createElementNS('http://www.w3.org/2000/svg',t);if(a)Object.keys(a).forEach(k=>n.setAttribute(k,a[k]));ch.forEach(c=>{if(c)n.appendChild(c);});return n;};
-var radarMark=()=>svg('svg',{viewBox:'0 0 36 36',class:'radar-mark','aria-hidden':'true'},svg('circle',{cx:'18',cy:'18',r:'16',fill:'#142B47'}),svg('circle',{cx:'18',cy:'18',r:'11',fill:'none',stroke:'#4BA39E','stroke-width':'1.2'}),svg('circle',{cx:'18',cy:'18',r:'5.5',fill:'none',stroke:'#4BA39E','stroke-width':'1.2'}),svg('line',{x1:'18',y1:'18',x2:'29',y2:'10',stroke:'#38D2C6','stroke-width':'2','stroke-linecap':'round'}),svg('circle',{cx:'26',cy:'12',r:'2.5',fill:'#F5B841'}));
-var fU=n=>n==null||!isFinite(n)?'n/a':Math.abs(n)>=1e9?'$'+(n/1e9).toFixed(2)+'B':Math.abs(n)>=1e6?'$'+(n/1e6).toFixed(1)+'M':Math.abs(n)>=1e3?'$'+Math.round(n/1e3)+'K':'$'+Math.round(n);
-var fP=n=>n==null||!isFinite(n)?'n/a':(n>0?'+':'')+n.toFixed(1)+'%',fA=d=>d==null?'n/a':d>=365?(d/365).toFixed(1)+'y':Math.round(d)+'d';
-var verified=D.rows.filter(r=>{var x=RM.scoreSingleRow(r,DEF_C,DEF_P,1);return x.implied_value_usd===r.implied_value_usd&&x.farm.verdict===r.farm.verdict;}).length;
-var isCust=()=>Math.abs(st.curve.slope_tvl-DEF_C.slope_tvl)>1e-6||Math.abs(st.params.dil_sensitivity-DEF_P.dil_sensitivity)>1e-6||Math.abs(st.params.airdrop_pool_pct-DEF_P.airdrop_pool_pct)>1e-6||Math.abs(st.capScale-1)>1e-6;
-function readH(){var h=location.hash.replace(/^#/,'');if(!h)return;var p=new URLSearchParams(h);['tab','tier','verdict','category','chain','q'].forEach(k=>{if(p.get(k))st[k]=p.get(k);});if(p.get('p'))st.selected=p.get('p');if(p.get('sandbox')==='1')st.sandbox=true;}
-function writeH(){var p=new URLSearchParams();if(st.tab!=='pre-token')p.set('tab',st.tab);['tier','verdict','category','chain'].forEach(k=>{if(st[k]!=='all')p.set(k,st[k]);});if(st.q)p.set('q',st.q);if(st.selected)p.set('p',st.selected);if(st.sandbox)p.set('sandbox','1');var s=p.toString();history.replaceState(null,'',s?'#'+s:location.pathname+location.search);}
-function compRows(){var v=D.validation,l=D.rows.map(r=>{var x=RM.scoreSingleRow(r,st.curve,st.params,st.capScale);return Object.assign({},r,{live_cond:x.cond_fdv_usd,live_implied:x.implied_value_usd,live_bear:Math.max(1,Math.round(x.implied_value_usd*v.loo_bear_mult)),live_bull:Math.max(1,Math.round(x.implied_value_usd*v.loo_bull_mult)),live_farm:x.farm});});l.sort((a,b)=>b.live_implied-a.live_implied||(a.slug<b.slug?-1:1));l.forEach((r,i)=>{r.live_rank=i+1;});return l;}
-function filtRows(all){var q=st.q.trim().toLowerCase();return all.filter(r=>(st.tier==='all'||r.tier===st.tier)&&(st.verdict==='all'||r.live_farm.verdict===st.verdict)&&(st.category==='all'||(r.category||'Other')===st.category)&&(st.chain==='all'||(r.chains||[]).includes(st.chain))&&(!q||(r.name+' '+r.slug+' '+(r.category||'')+' '+(r.chains||[]).join(' ')).toLowerCase().includes(q)));}
-function sortL(list){var k=st.sort;return list.slice().sort((a,b)=>{var av,bv;if(k==='name'){av=a.name.toLowerCase();bv=b.name.toLowerCase();}else if(k==='tvl'){av=a.tvl_usd;bv=b.tvl_usd;}else if(k==='growth'){av=a.change_7d??-Infinity;bv=b.change_7d??-Infinity;}else if(k==='age'){av=a.age_days??Infinity;bv=b.age_days??Infinity;}else if(k==='ptok'){av=a.p_token;bv=b.p_token;}else if(k==='cond'){av=a.live_cond;bv=b.live_cond;}else if(k==='netev'){av=a.live_farm.net_ev_usd;bv=b.live_farm.net_ev_usd;}else{av=a.live_implied;bv=b.live_implied;}return av<bv?-st.dir:av>bv?st.dir:(a.slug<b.slug?-1:a.slug>b.slug?1:0);});}
+(function () {
+  'use strict';
 
-function topbar(){
-var c=D.counts,pct=n=>((n/c.total)*100).toFixed(1)+'%';
-return el('header',{class:'topbar'},
-el('div',{class:'brand-row'},radarMark(),el('div',{class:'brand-text'},el('h1',{text:'Token Launch Radar'}),el('p',{class:'brand-sub',text:`Snapshot ${D.as_of} · Blind-95 Huber Power-Law + P(token) (${D.params.version}) · Records no token on DefiLlama — estimate, not a promise`}))),
-el('div',{class:'u-box'},
-el('div',{class:'u-head'},el('span',{text:'4-Lane Snapshot Ledger'}),el('span',{class:'mono',text:`${c.total} / ${c.total} protocols accounted`})),
-el('div',{class:'p-bar'},[['seg-wl',c.watchlist],['seg-exp',c.expanded],['seg-er',c.early],['seg-lv',c.live],['seg-ex',c.excluded]].map(s=>el('div',{class:s[0],style:'width:'+pct(s[1])}))),
-el('div',{class:'p-leg'},[['seg-wl',c.watchlist+' Watchlist'],['seg-exp',c.expanded+' Exp >=$50M'],['seg-er',c.early+' Early <$50M'],['seg-lv',c.live+' Live'],['seg-ex',c.excluded+' Excluded']].map(s=>el('span',null,el('i',{class:'dot '+s[0]}),s[1])))
-)
-);
-}
-function scatterSvg(){
-var W=430,H=146,p={l:34,r:10,t:10,b:20},x0=6.5,x1=10.3,y0=5.0,y1=9.8,sx=x=>p.l+((x-x0)/(x1-x0))*(W-p.l-p.r),sy=y=>H-p.b-((y-y0)/(y1-y0))*(H-p.t-p.b);
-var g=svg('svg',{viewBox:`0 0 ${W} ${H}`,class:'sc-svg',role:'img','aria-label':'Log-log TVL vs MCap fit'});
-[6,7,8,9].forEach(y=>{g.appendChild(svg('line',{x1:p.l,y1:sy(y),x2:W-p.r,y2:sy(y),stroke:'#e6e3da','stroke-width':'1'}));g.appendChild(svg('text',{x:'3',y:sy(y)+3,fill:'#687382','font-size':'8.5','font-family':'monospace'},document.createTextNode('$1e'+y)));});
-[7,8,9,10].forEach(x=>g.appendChild(svg('text',{x:sx(x)-12,y:H-5,fill:'#687382','font-size':'8.5','font-family':'monospace'},document.createTextNode('10^'+x+' TVL'))));
-g.appendChild(svg('line',{x1:sx(x0),y1:sy(x0-0.602),x2:sx(x1),y2:sy(x1-0.602),stroke:'#b8620b','stroke-width':'1.5','stroke-dasharray':'4,3'}));
-var c=st.curve;g.appendChild(svg('line',{x1:sx(x0),y1:sy(c.intercept+c.slope_tvl*x0),x2:sx(x1),y2:sy(c.intercept+c.slope_tvl*x1),stroke:'#0b7a75','stroke-width':'2.2'}));
-(D.scatter||[]).forEach(pt=>{var cx=sx(pt[0]).toFixed(1),cy=sy(Math.min(y1-0.1,Math.max(y0+0.1,pt[1]))).toFixed(1);g.appendChild(pt[3]?svg('circle',{cx,cy,r:'2.4',fill:'#142b47',opacity:'0.72'}):svg('circle',{cx,cy,r:'2.8',fill:'none',stroke:'#b8620b','stroke-width':'1.3'}));});
-g.appendChild(svg('text',{x:p.l+6,y:'13',fill:'#0b7a75','font-size':'8.8','font-weight':'bold'},document.createTextNode(`Solid: TVL^${c.slope_tvl.toFixed(2)} (Huber) · Rings: ${D.counts.peers_extreme} extreme (eval blind)`)));
-return g;
-}
+  const D = window.RADAR_DATA;
+  const M = window.RadarModel;
+  if (!D || !M) return;
 
-var sRow=(lbl,val,min,max,step,fmt,fn)=>el('div',{class:'sl-i'},el('div',null,el('span',{text:lbl}),el('b',{class:'mono',text:fmt(val)})),el('input',{type:'range',min:String(min),max:String(max),step:String(step),value:String(val),oninput:e=>{fn(parseFloat(e.target.value));render();}}));
+  const state = {
+    tier: 'all',
+    verdict: 'all',
+    sector: 'all',
+    chain: 'all',
+    lowGas: false,
+    search: '',
+    capitalUsd: 10000,
+    sandbox: false,
+    tvlBeta: D.modelParams.beta[1],
+    momBeta: D.modelParams.beta[2],
+    matBeta: D.modelParams.beta[3],
+    sortKey: 'implied_value_usd',
+    sortDir: 'desc',
+    page: 1,
+    selectedSlug: null
+  };
 
-function integrityStrip(){
-var v=D.validation,vf=v.val_final,vs=v.val_starter,of=v.odds_final,plc=D.placebo_control,cu=isCust();
-var drawer=!st.sandbox?null:el('section',{class:'sandbox'},
-el('div',null,
-el('h3',{text:`Dual Held-Out Ablation & 9-Seed Placebo (All ${v.peer_count}/${v.peer_count} Live Peers Blind · Zero Test Filtering)`}),
-el('table',{class:'btbl mono'},
-el('thead',null,el('tr',null,['Model / Feature','Target','LOO-95 / 5F CV',`Walk-Fwd (${v.wf_val_n} / ${v.wf_odds_n})`,'Gate'].map(h=>el('th',{text:h})))),
-el('tbody',null,(v.ablation||[]).map(r=>{
-var m1=r.target==='E[Val|tok]'?`MAE ${r.loo_mae.toFixed(2)}x (Med ${r.loo_medf.toFixed(2)}x · R² ${r.loo_r2.toFixed(2)})`:`AUC ${r.cv_auc.toFixed(4)} (Brier ${r.cv_brier.toFixed(4)})`;
-var m2=r.target==='E[Val|tok]'?`MAE ${r.wf_mae.toFixed(2)}x (H ${r.wf_huber.toFixed(3)})`:`Brier ${r.wf_brier.toFixed(4)}`;
-var cls=r.status==='KEEP'?'t-er':r.status==='REJECT'?'vl':r.status==='FAIL_CTRL'?'vs':'t-lv';
-return el('tr',null,el('td',{text:r.feature}),el('td',{text:r.target}),el('td',{text:m1}),el('td',{text:m2}),el('td',null,el('span',{class:'tag '+cls,text:r.status==='FAIL_CTRL'?'FAIL ✓':r.status})));
-}))
-)
-),
-el('div',{class:'sc-wrap'},
-el('div',{style:'display:flex;justify-content:space-between;align-items:center;'},el('h3',{style:'margin:0;',text:`All-${v.peer_count} Empirical Power-Law & Sandbox`}),el('button',{type:'button',class:'btn',text:'Reset',onclick:()=>{st.params=Object.assign({},DEF_P);st.curve=Object.assign({},DEF_C);st.capScale=1;render();}})),
-scatterSvg(),
-el('div',{class:'sliders'},
-sRow('TVL Elasticity',st.curve.slope_tvl,0.35,0.85,0.01,x=>'b='+x.toFixed(2),x=>{st.curve.intercept=DEF_C.intercept+(DEF_C.slope_tvl-x)*7.8;st.curve.slope_tvl=x;}),
-sRow('7d Dilution',st.params.dil_sensitivity,0,0.80,0.05,x=>x.toFixed(2)+'x',x=>{st.params.dil_sensitivity=x;}),
-sRow('Launch Pool %',st.params.airdrop_pool_pct,0.04,0.15,0.005,x=>(x*100).toFixed(1)+'%',x=>{st.params.airdrop_pool_pct=x;}),
-sRow('Capital Scale',st.capScale,0.5,3.0,0.25,x=>x.toFixed(2)+'x',x=>{st.capScale=x;})
-)
-)
-);
-return el('div',null,
-el('section',{class:'int-strip'},
-el('div',{class:'int-met'},
-el('div',{class:'int-i'},el('span',{class:'int-l',text:`LOO ${v.peer_count}/${v.peer_count}`}),el('span',{class:'int-v mono',text:vf.loo_medf.toFixed(2)+'x'}),el('span',{class:'int-d mono',text:`vs ${vs.loo_medf.toFixed(2)}x · MAE ${vf.loo_mae.toFixed(2)}x`})),
-el('div',{class:'int-i'},el('span',{class:'int-l',text:`WF ${v.wf_val_n}`}),el('span',{class:'int-v mono',text:vf.wf_medf.toFixed(2)+'x'}),el('span',{class:'int-d mono',text:`vs ${vs.wf_medf.toFixed(2)}x · MAE ${vf.wf_mae.toFixed(2)}x`})),
-el('div',{class:'int-i'},el('span',{class:'int-l',text:'P(TOK)'}),el('span',{class:'int-v mono',text:'AUC '+of.cv_auc.toFixed(3)}),el('span',{class:'int-d mono',text:'WF Brier '+of.wf_brier.toFixed(3)})),
-el('span',{class:'b-ok b-ctrl mono',text:`Placebo (${plc.seeds}s): `+(plc.passed?'FAIL ✓':'CHECK')})
-),
-el('div',{class:'int-r'},
-el('span',{class:'b-ok'+(cu?' b-warn':''),text:cu?'Sandbox custom':`Verified: ${verified}/${D.rows.length} board.json`}),
-el('button',{type:'button',class:'btn btn-inv',text:st.sandbox?'Hide Evidence':'Evidence & Sandbox',onclick:()=>{st.sandbox=!st.sandbox;writeH();render();}})
-)
-),
-drawer
-);
-}
+  function parseHash() {
+    const h = window.location.hash ? window.location.hash.slice(1) : '';
+    if (!h) return;
+    const params = new URLSearchParams(h);
+    if (params.get('p')) state.selectedSlug = params.get('p');
+    if (params.get('tier')) state.tier = params.get('tier');
+    if (params.get('verdict')) state.verdict = params.get('verdict');
+    if (params.get('lowgas') === '1') state.lowGas = true;
+    if (params.get('sandbox') === '1') state.sandbox = true;
+    if (params.get('sort')) state.sortKey = params.get('sort');
+    if (params.get('cap')) {
+      const c = Number(params.get('cap'));
+      if ([2500, 10000, 50000].includes(c)) state.capitalUsd = c;
+    }
+  }
 
-function kpiStrip(all){
-  var c=D.counts,v=D.validation,str=all.filter(r=>r.live_farm.verdict==='Strong Farm').length,sel=all.filter(r=>r.live_farm.verdict==='Selective').length,tot=all.reduce((s,r)=>s+r.live_implied,0),card=(l,vl,s)=>el('div',{class:'kpi'},el('span',{class:'kpi-l',text:l}),el('b',{class:'kpi-v mono',text:vl}),el('span',{class:'kpi-s',text:s}));
-  return el('section',{class:'kpis'},card('Watchlist Floor (>= $50M)',`${c.watchlist} / ${c.watchlist} (100%)`,`Plus ${c.expanded} clean >=$50M off-watchlist`),card('Pre-Token Radar Ranked',`${c.ranked} Protocols`,`Aggregate EV ${fU(tot)} · ${c.early} early <$50M`),card('Costed Farm Verdicts',`${str} Strong · ${sel} Sel`,`${all.length-str-sel} Skip (cost > ${(st.params.airdrop_pool_pct*100).toFixed(0)}% EV)`),card('Blind Comps & Size Curve','MCap ~ TVL^'+st.curve.slope_tvl.toFixed(2),`${c.peers_total}/${c.peers_total} blind eval (${c.peers_in_band} train-band) · P25–P75 ${v.loo_bear_mult}x–${v.loo_bull_mult}x`));
-}
+  function fmtUsd(n) {
+    const abs = Math.abs(n);
+    const sign = n < 0 ? '-' : '';
+    if (abs >= 1e9) return sign + '$' + (abs / 1e9).toFixed(2) + 'B';
+    if (abs >= 1e6) return sign + '$' + (abs / 1e6).toFixed(1) + 'M';
+    if (abs >= 1e3) return sign + '$' + (abs / 1e3).toFixed(1) + 'K';
+    return sign + '$' + Math.round(abs);
+  }
 
-function toolbar(all,filt){
-var cats=[...new Set(D.rows.map(r=>r.category||'Other'))].sort(),chC={};
-D.rows.forEach(r=>(r.chains||[]).forEach(ch=>{chC[ch]=(chC[ch]||0)+1;}));
-var chs=Object.keys(chC).sort((a,b)=>chC[b]-chC[a]||(a<b?-1:1));
-var sr=el('input',{type:'search',placeholder:'Search protocol, slug, chain',value:st.q,'aria-label':'Search'});sr.addEventListener('input',()=>{st.q=sr.value;writeH();render();});
-var sel=(lbl,opts,val,fn)=>el('select',{'aria-label':lbl,onchange:e=>{fn(e.target.value);writeH();render();}},opts.map(o=>el('option',{value:o[0],text:o[1],selected:o[0]===val?'selected':null})));
-var pl=(cur,id,lbl,fn)=>el('button',{type:'button','aria-pressed':cur===id?'true':'false',text:lbl,onclick:fn});
-var hasF=st.tier!=='all'||st.verdict!=='all'||st.category!=='all'||st.chain!=='all'||st.q.trim()!=='';
-var sTvl=filt.reduce((s,r)=>s+r.tvl_usd,0),sEv=filt.reduce((s,r)=>s+r.live_implied,0),sNet=filt.reduce((s,r)=>s+r.live_farm.net_ev_usd,0);
-var clr=()=>{st.tier='all';st.verdict='all';st.category='all';st.chain='all';st.q='';writeH();render();};
-var topF=all.filter(r=>r.live_farm.verdict==='Strong Farm'&&r.tvl_usd>=5e7).sort((a,b)=>b.live_farm.net_per_hr-a.live_farm.net_per_hr).slice(0,4);
-return el('div',null,
-el('div',{class:'toolbar'},
-el('div',{class:'vtabs'},[['pre-token',`Pre-Token Radar (${D.counts.ranked})`],['live',`Live Comps (${D.counts.live})`],['excluded',`Excluded (${D.counts.excluded})`]].map(t=>pl(st.tab,t[0],t[1],()=>{st.tab=t[0];writeH();render();}))),
-st.tab!=='pre-token'?null:el('div',{class:'filters'},sr,
-el('div',{class:'pills'},[['all','All'],['watchlist','Watchlist'],['expanded','Exp >=$50M'],['early','Early <$50M']].map(x=>pl(st.tier,x[0],x[1],()=>{st.tier=x[0];writeH();render();}))),
-el('div',{class:'pills'},[['all','All Verdicts'],['Strong Farm','Strong Farm'],['Selective','Selective'],['Skip','Skip']].map(x=>pl(st.verdict,x[0],x[1],()=>{st.verdict=x[0];writeH();render();}))),
-sel('Category',[['all',`All categories (${cats.length})`]].concat(cats.map(c=>[c,c])),st.category,v=>{st.category=v;}),
-sel('Chain',[['all',`All chains (${chs.length})`]].concat(chs.map(c=>[c,`${c} (${chC[c]})`])),st.chain,v=>{st.chain=v;})
-)
-),
-st.tab==='pre-token'&&hasF?el('div',{class:'slice-bar'},el('span',{class:'mono',text:`Filtered slice: ${filt.length} / ${all.length} protocols · TVL ${fU(sTvl)} · Expected Value ${fU(sEv)} · Combined Net EV ${sNet>=0?'+$':'-$'}${Math.abs(sNet).toFixed(1)}`}),el('button',{type:'button',class:'btn',text:'Clear',onclick:clr})):null,
-st.tab==='pre-token'&&!hasF&&!st.sandbox&&topF.length?el('div',{class:'alpha-bar'},el('span',null,el('b',{text:'Size ≠ Farm ROI:'}),' Mega-$1B+ pools dilute $2.5k farms — top $/hr Strong Farms ($50M+ TVL):'),el('div',{class:'alpha-chips'},topF.map(r=>el('button',{type:'button',class:'alpha-chip mono',text:`#${r.live_rank} ${r.name.split(' ').slice(0,2).join(' ')} +$${Math.round(r.live_farm.net_per_hr)}/h`,onclick:()=>openModal(r.slug)})))):null
-);
-}
-var sTh=(k,l)=>el('th',null,el('button',{type:'button',onclick:()=>{if(st.sort===k)st.dir=-st.dir;else{st.sort=k;st.dir=k==='name'?1:-1;}render();}},l,st.sort===k?el('span',{class:'mono',text:st.dir<0?'▼':'▲'}):null));
-var tr=(tx,cl)=>el('td',{class:cl||null,text:tx});
-function preTable(filt){
-var list=sortL(filt);if(!list.length)return el('div',{class:'panel'},el('div',{class:'empty'},el('h3',{text:'No matching protocols'}),el('button',{type:'button',class:'btn btn-pri',text:'Reset',onclick:()=>{st.tier='all';st.verdict='all';st.category='all';st.chain='all';st.q='';writeH();render();}})));
-var mx=Math.max(...list.map(r=>r.live_implied))||1;
-return el('div',{class:'panel'},el('div',{class:'twrap'},el('table',{class:'mtbl'},
-el('thead',null,el('tr',null,sTh('implied','#'),sTh('name','Protocol'),sTh('tvl','TVL'),sTh('growth','7d Δ'),sTh('age','Age'),sTh('ptok','P(token)'),sTh('cond','E[Val|tok]'),sTh('implied','Expected Value (P25–P75)'),sTh('netev','Farm Verdict (Net EV · $/h)'))),
-el('tbody',null,list.map(r=>{
-var ch=r.chains?.length?r.chains.slice(0,2).join(', ')+(r.chains.length>2?' +'+(r.chains.length-2):''):'unlisted';
-var gC=r.change_7d===null?'':r.change_7d>=0?'pos':'neg',tC=r.tier==='watchlist'?'t-wl':r.tier==='expanded'?'t-exp':'t-er',tL=r.tier==='watchlist'?'WL':r.tier==='expanded'?'EXP':'EARLY';
-var fm=r.live_farm,vC=fm.verdict==='Strong Farm'?'vs':fm.verdict==='Selective'?'vl':'vk2';
-return el('tr',{class:'clk'+(st.selected===r.slug?' sel':''),tabindex:'0',onclick:()=>openModal(r.slug),onkeydown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openModal(r.slug);}}},
-tr(String(r.live_rank),'mono'),
-el('td',null,el('div',{class:'pc'},el('div',{class:'pt'},el('b',{text:r.name}),el('span',{class:'tag '+tC,text:tL}),r.caveat?el('span',{class:'tag t-cav',text:r.caveat.label}):null),el('span',{class:'ps',text:(r.category||'Other')+' · '+ch+(r.driver?' · '+r.driver:'')}))),
-tr(fU(r.tvl_usd),'mono'),tr(fP(r.change_7d),'mono '+gC),tr(fA(r.age_days),'mono'),
-el('td',null,el('div',{class:'ow'},el('div',{class:'ot'},el('div',{class:'of',style:'width:'+Math.round(r.p_token*100)+'%'})),el('span',{class:'mono',text:Math.round(r.p_token*100)+'%'}))),
-tr(fU(r.live_cond),'mono'),
-el('td',null,el('div',{class:'iw'},el('div',{class:'bt'},el('div',{class:'bf',style:'width:'+Math.max(4,Math.round(r.live_implied/mx*100))+'%'})),el('div',null,el('b',{class:'mono',text:fU(r.live_implied)}),el('span',{class:'rsub mono',text:fU(r.live_bear)+'–'+fU(r.live_bull)})))),
-el('td',null,el('span',{class:'tag '+vC,text:fm.verdict}),el('span',{class:'rsub mono',text:`${fm.net_ev_usd>=0?'+$':'-$'}${Math.abs(fm.net_ev_usd).toFixed(1)} (${fm.net_per_hr>=0?'+$':'-$'}${Math.abs(fm.net_per_hr).toFixed(0)}/h)`}))
-);
-}))
-)));
-}
+  function fmtSignedUsd(n) {
+    return (n >= 0 ? '+$' : '-$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+  }
 
-var liveTbl=()=>el('div',{class:'panel'},el('div',{class:'twrap'},el('table',{class:'mtbl'},el('thead',null,el('tr',null,['#',`Live Protocol (Top 100 of ${D.counts.live})`,'TVL','7d Δ','Market Cap','MCap / TVL'].map(h=>el('th',{text:h})))),el('tbody',null,D.live.map((r,i)=>el('tr',null,tr(String(i+1),'mono'),el('td',null,el('div',{class:'pc'},el('div',{class:'pt'},el('b',{text:r.name}),r.symbol?el('span',{class:'tag t-lv mono',text:r.symbol}):null),el('span',{class:'ps',text:(r.category||'Other')+' · '+(r.chains.slice(0,2).join(', ')||'unlisted')}))),tr(fU(r.tvl_usd),'mono'),tr(fP(r.change_7d),'mono '+(r.change_7d!=null&&r.change_7d>=0?'pos':'neg')),tr(fU(r.mcap_usd),'mono'),tr(r.ratio!=null?r.ratio.toFixed(3)+'x':'n/a','mono')))))));
-var exclTbl=()=>el('div',{class:'panel'},el('div',{class:'twrap'},el('table',{class:'mtbl'},el('thead',null,el('tr',null,['#',`Excluded Record (${D.counts.excluded})`,'TVL','Deterministic Exclusion Reason'].map(h=>el('th',{text:h})))),el('tbody',null,D.excluded.map((r,i)=>el('tr',null,tr(String(i+1),'mono'),el('td',null,el('div',{class:'pc'},el('b',{text:r.name}),el('span',{class:'ps',text:(r.category||'Other')+' · '+(r.chains.slice(0,2).join(', ')||'unlisted')}))),tr(fU(r.tvl_usd),'mono'),el('td',null,el('span',{class:'cpill',text:r.reason}))))))));
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
 
-function wfViz(fm){
-  var sc=Math.max(fm.gross_ev_usd,fm.total_cost_usd,1),pct=v=>Math.max(0,(v/sc)*100).toFixed(1)+'%';
-  var gP=v=>fm.gross_ev_usd>0?Math.round((v/fm.gross_ev_usd)*100)+'%':'0%';
-  return el('div',{class:'wf-viz'},
-    el('div',{class:'wf-bar'},el('div',{class:'wf-g',style:'width:'+pct(fm.total_gas_usd)}),el('div',{class:'wf-d',style:'width:'+pct(fm.opp_drag_usd)}),el('div',{class:'wf-r',style:'width:'+pct(fm.risk_haircut_usd)}),el('div',{class:fm.net_ev_usd>0?'wf-n':'wf-df',style:'width:'+pct(Math.abs(fm.net_ev_usd))})),
-    el('div',{class:'wf-cap mono'},el('span',{text:`Gross $${fm.gross_ev_usd.toFixed(2)}: Gas ${gP(fm.total_gas_usd)} · Drag ${gP(fm.opp_drag_usd)} · Risk ${gP(fm.risk_haircut_usd)}`}),el('span',{class:fm.net_ev_usd>=0?'pos':'neg',text:fm.net_ev_usd>=0?`Net Retained ${gP(fm.net_ev_usd)}`:`Overhang -$${(-fm.net_ev_usd).toFixed(2)}`}))
-  );
-}
+  function computeDynamicRows() {
+    const tvlScale = state.tvlBeta / D.modelParams.beta[1];
+    const momDelta = state.momBeta - D.modelParams.beta[2];
+    const matDelta = state.matBeta - D.modelParams.beta[3];
+    const isDefaultModel =
+      Math.abs(state.tvlBeta - D.modelParams.beta[1]) < 1e-4 &&
+      Math.abs(momDelta) < 1e-4 &&
+      Math.abs(matDelta) < 1e-4;
+    const isDefaultCap = state.capitalUsd === 10000;
 
-var modal=el('dialog',{class:'dm',id:'detail-modal','aria-labelledby':'modal-title'});
-modal.addEventListener('close',()=>{st.selected=null;writeH();});
-function openModal(slug){
-var r=compRows().find(x=>x.slug===slug);if(!r)return;
-st.selected=slug;writeH();modal.textContent='';
-var fm=r.live_farm,tC=r.tier==='watchlist'?'t-wl':r.tier==='expanded'?'t-exp':'t-er',tL=r.tier==='watchlist'?'Watchlist >=$50M':r.tier==='expanded'?'Expanded >=$50M':'Early <$50M',vC=fm.verdict==='Strong Farm'?'vs':fm.verdict==='Selective'?'vl':'vk2';
-modal.appendChild(el('div',{class:'mh'},
-el('div',null,el('div',{class:'mt'},el('span',{class:'tag '+tC+' mono',text:`Rank #${r.live_rank} / ${D.counts.ranked}`}),el('span',{class:'tag '+tC,text:tL}),r.caveat?el('span',{class:'tag t-cav',text:r.caveat.label}):null,el('h2',{id:'modal-title',text:r.name})),el('p',{class:'mm',text:`${r.category||'Other'} · Optimal chain: ${fm.chain} · Chains: ${r.chains.join(', ')||'unlisted'}`})),
-el('button',{type:'button',class:'btn',text:'Close (Esc)',onclick:()=>modal.close()})
-));
-modal.appendChild(el('div',{class:'mg'},
-el('div',{class:'ml'},
-el('div',{class:'vh'},
-el('div',{class:'vht'},el('div',null,el('span',{class:'kpi-l',text:'Expected Launch Value = P(token) × E[Val|tok]'}),el('div',{class:'vhn mono',text:fU(r.live_implied)})),el('span',{class:'b-ok mono',text:r.live_implied===r.implied_value_usd&&!isCust()?'Matches board.json':'Custom sandbox'})),
-el('div',{class:'btr'},el('div',{class:'bfl'})),
-el('div',{class:'br mono'},el('span',{text:`LOO P25 (${D.validation.loo_bear_mult}x): ${fU(r.live_bear)}`}),el('span',{text:'EV: '+fU(r.live_implied)}),el('span',{text:`LOO P75 (${D.validation.loo_bull_mult}x): ${fU(r.live_bull)}`}))
-),
-r.caveat?el('div',{class:'cav-note',text:`Data Caveat (${r.caveat.label}): ${r.caveat.note}`}):null,
-el('div',null,el('div',{class:'sttl',text:`Dual-Validated Factor Audit (${st.params.version})`}),el('table',{class:'atbl'},el('tbody',null,[
-[`TVL Scale (${fU(r.tvl_usd)} · TVL^${st.curve.slope_tvl.toFixed(2)})`,`E[Val|tok] = ${fU(r.live_cond)} (LOO/WF Kept)`],
-[`Age & Odds (${fA(r.age_days)} · Cat+Age+TVL)`,`P(token) ${(r.p_token*100).toFixed(1)}% -> ${fU(r.live_implied)}`],
-[`7d Growth (${fP(r.change_7d)} · Farm Dynamics)`,`${fm.growth_regime} · ${fm.dil_factor.toFixed(3)}x dil · ${fm.hold_days}d`],
-['All-95 Blind Band (P25–P75)',`${fU(r.live_bear)}–${fU(r.live_bull)} (${D.validation.loo_bear_mult}x–${D.validation.loo_bull_mult}x)`]
-].map(x=>el('tr',null,el('td',{text:x[0]}),el('td',{class:'mono',text:x[1]})))))),
-el('div',null,el('div',{class:'sttl',text:'Nearest Train-Band Live Peers (Symbol-Aggregated)'}),el('table',{class:'ptbl'},
-el('thead',null,el('tr',null,['Peer','TVL','MCap','MCap/TVL'].map(h=>el('th',{text:h})))),
-el('tbody',null,(r.peers||[]).map(pr=>el('tr',null,el('td',null,el('span',{text:`${pr.name} (${pr.symbol})`}),pr.same_cat?el('span',{class:'tag t-er',style:'margin-left:4px;',text:'Cat'}):null),tr(fU(pr.tvl_usd),'mono'),tr(fU(pr.mcap_usd),'mono'),tr(pr.ratio.toFixed(2)+'x','mono'))))
-))
-),
-el('div',{class:'mr'},
-el('div',{class:'vbox'},
-el('div',{class:'vhead'},el('div',{class:'sttl',style:'margin:0;',text:`Net EV Cost Waterfall (${fm.hold_days}d Hold · ${fm.active_minutes}m Active)`}),el('span',{class:'tag '+vC,text:`${fm.verdict} (${fm.net_per_hr>=0?'+$':'-$'}${Math.abs(fm.net_per_hr).toFixed(1)}/hr)`})),
-el('div',{class:'wfk mono'},[['Capital','$'+fm.capital_usd,''],['Gross EV','+$'+fm.gross_ev_usd.toFixed(2),'pos'],['Gas','-$'+fm.total_gas_usd.toFixed(2),''],['Opp Drag','-$'+fm.opp_drag_usd.toFixed(2),''],['Risk Cut','-$'+fm.risk_haircut_usd.toFixed(2),''],['Net EV',`${fm.net_ev_usd>=0?'+$':'-$'}${Math.abs(fm.net_ev_usd).toFixed(2)}`,fm.net_ev_usd>=0?'pos':'neg']].map(k=>el('div',{class:'vk'},el('span',{text:k[0]}),el('b',{class:k[2],text:k[1]})))),
-wfViz(fm)
-),
-el('div',{class:'sttl',text:'8-Step Costed Day-by-Day Farm Schedule'}),
-el('table',{class:'stbl'},
-el('thead',null,el('tr',null,el('th',{text:'Day'}),el('th',{text:'Concrete Action'}),['Tx','Gas','Cap','Min'].map(h=>el('th',{class:'num',text:h})))),
-el('tbody',null,fm.schedule.map(s=>el('tr',null,el('td',null,el('span',{class:'dp mono',text:s.day})),tr(s.action),tr(String(s.tx),'num mono'),tr(s.gas>0?'$'+s.gas.toFixed(2):'$0','num mono'),tr(s.cap>0?'$'+s.cap:'-','num mono'),tr(s.min+'m','num mono'))))
-)
-)
-));
-if(!modal.open)modal.showModal();
-}
+    return D.rows.map(function (r) {
+      let implied = r.implied_value_usd;
+      let p25 = r.p25_usd;
+      let p75 = r.p75_usd;
+      let pillars = r.pillars;
 
-function render(){var all=compRows(),filt=filtRows(all);app.textContent='';app.appendChild(el('div',{class:'shell'},topbar(),integrityStrip(),kpiStrip(all),toolbar(all,filt),st.tab==='pre-token'?preTable(filt):st.tab==='live'?liveTbl():exclTbl(),el('footer',{class:'foot'},el('span',{text:'Source: '+D.source}),el('span',{text:'Estimates from frozen snapshot figures, never financial advice.'}))));if(!modal.isConnected)app.appendChild(modal);if(st.selected&&!modal.open)openModal(st.selected);}
-readH();render();window.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.open)modal.close();});
+      if (!isDefaultModel) {
+        const logTvlTerm = Math.log10(pillars.tvlMult) * tvlScale;
+        const fMom = Math.tanh(Math.max(-60, Math.min(120, pillars.c7)) / 30);
+        const fMat = Math.log10(1 + pillars.ageDays / 120) - Math.log10(1 + 180 / 120);
+        const lgMom = state.momBeta * fMom;
+        const lgMat = state.matBeta * fMat;
+        const lgSec = Math.log10(pillars.sectorMult);
+        const lgTotal = D.modelParams.beta[0] + logTvlTerm + lgSec + lgMom + lgMat;
+        implied = Math.max(100000, Math.round(Math.pow(10, lgTotal)));
+        p25 = Math.max(50000, Math.round(Math.pow(10, lgTotal + D.modelParams.q25)));
+        p75 = Math.round(Math.pow(10, lgTotal + D.modelParams.q75));
+        pillars = Object.assign({}, pillars, {
+          tvlMult: Math.pow(10, logTvlTerm),
+          growthMult: Math.pow(10, lgMom),
+          maturityMult: Math.pow(10, lgMat)
+        });
+      }
+
+      const rowProxy = Object.assign({}, r, { implied_value_usd: implied, p25_usd: p25, p75_usd: p75, pillars: pillars });
+      const farm = (isDefaultModel && isDefaultCap) ? r.farm : M.computeFarmMetrics(rowProxy, state.capitalUsd);
+      const steps = (isDefaultModel && isDefaultCap) ? r.farm_steps : M.buildCategorySteps(rowProxy, farm);
+      return Object.assign({}, rowProxy, { farm: farm, farm_steps: steps });
+    });
+  }
+
+  function sortRows(rows) {
+    const key = state.sortKey;
+    const mul = state.sortDir === 'asc' ? 1 : -1;
+    return rows.slice().sort(function (a, b) {
+      let va, vb;
+      if (key === 'tvl_usd') { va = a.tvl_usd; vb = b.tvl_usd; }
+      else if (key === 'change_7d') { va = a.change_7d == null ? -999 : a.change_7d; vb = b.change_7d == null ? -999 : b.change_7d; }
+      else if (key === 'ageDays') { va = a.pillars.ageDays; vb = b.pillars.ageDays; }
+      else if (key === 'tge_odds') { va = a.tge_odds; vb = b.tge_odds; }
+      else if (key === 'alphaPerHr') { va = a.farm.alphaPerHr; vb = b.farm.alphaPerHr; }
+      else if (key === 'name') { return mul * a.name.localeCompare(b.name); }
+      else { va = a.implied_value_usd; vb = b.implied_value_usd; }
+      if (va !== vb) return mul * (va - vb);
+      return a.rank - b.rank;
+    });
+  }
+
+  function filterRows(rows) {
+    const q = state.search.trim().toLowerCase();
+    return rows.filter(function (r) {
+      if (state.tier !== 'all' && r.tier !== state.tier) return false;
+      if (state.verdict !== 'all' && r.farm.verdict !== state.verdict) return false;
+      if (state.sector !== 'all' && r.sector !== state.sector) return false;
+      if (state.chain !== 'all' && !(r.chains || []).includes(state.chain)) return false;
+      if (state.lowGas && !r.farm.lowGas) return false;
+      if (q && !(r.name.toLowerCase().includes(q) || r.category.toLowerCase().includes(q) || r.slug.includes(q))) return false;
+      return true;
+    });
+  }
+
+  function tierBadge(tier) {
+    if (tier === 'watchlist') return '<span class="badge b-watch">Watchlist</span>';
+    if (tier === 'expanded') return '<span class="badge b-exp">Expanded &ge;$50M</span>';
+    return '<span class="badge b-early">Early</span>';
+  }
+
+  function verdictBadge(v) {
+    if (v === 'Strong Farm') return '<span class="badge b-strong">Strong Farm</span>';
+    if (v === 'Selective') return '<span class="badge b-sel">Selective</span>';
+    return '<span class="badge b-skip">Skip</span>';
+  }
+
+  function ageLabel(r) {
+    const d = r.pillars.ageDays;
+    const txt = d >= 365 ? (d / 365).toFixed(1) + 'y' : Math.round(d / 30.4) + 'm';
+    return r.pillars.ageKnown ? txt : '~' + txt;
+  }
+
+  function renderModal(allRows) {
+    const r = allRows.find(function (x) { return x.slug === state.selectedSlug; });
+    if (!r) return '';
+    const p = r.pillars;
+    const f = r.farm;
+    const totBar = Math.max(1, f.pointsEv + f.yieldEv + f.totalCost);
+    const wPts = Math.round((f.pointsEv / totBar) * 100);
+    const wYld = Math.round((f.yieldEv / totBar) * 100);
+    const wCost = Math.max(3, 100 - wPts - wYld);
+
+    const peerRows = r.nearest_peers.map(function (pr) {
+      return `<tr>
+        <td><b>${esc(pr.symbol)}</b> <span style="color:var(--muted)">${esc(pr.name)}</span></td>
+        <td>${esc(pr.category)}</td>
+        <td class="r num">${fmtUsd(pr.tvl_usd)}</td>
+        <td class="r num">${fmtUsd(pr.mcap_usd)}</td>
+        <td class="r num"><b>${pr.ratio.toFixed(2)}x</b></td>
+      </tr>`;
+    }).join('');
+
+    const stepItems = r.farm_steps.map(function (s) {
+      const idx = s.indexOf(':');
+      if (idx > 0 && idx < 42) {
+        return `<li><strong>${esc(s.slice(0, idx + 1))}</strong>${esc(s.slice(idx + 1))}</li>`;
+      }
+      return `<li>${esc(s)}</li>`;
+    }).join('');
+
+    return `<div class="modal-backdrop" id="modal-bg"><div class="modal" role="dialog" aria-modal="true">
+      <div class="m-head"><div>
+        <h2 class="m-title">#${r.rank} ${esc(r.name)} ${tierBadge(r.tier)} ${verdictBadge(f.verdict)}</h2>
+        <div class="m-meta"><span>Sector: <b>${esc(r.sector)}</b> (${esc(r.category)})</span><span>&middot; Chains: <b>${esc((r.chains || []).slice(0, 4).join(', '))}</b></span><span>&middot; TVL: <b class="num">${fmtUsd(r.tvl_usd)}</b></span><span>&middot; 7d: <b class="num ${p.c7 >= 0 ? 'pos' : 'neg'}">${p.c7 >= 0 ? '+' : ''}${p.c7.toFixed(1)}%</b></span><span>&middot; Age: <b class="num">${ageLabel(r)}</b></span><span>&middot; TGE Odds: <b class="num">${Math.round(r.tge_odds * 100)}%</b></span></div>
+      </div><button class="btn-close" id="btn-close-modal">Close &times;</button></div>
+      <div class="m-grid"><div>
+        <div class="card"><h3>4-Pillar Sector-Shrunk Empirical Bayes Valuation</h3>
+          <div class="pillar-grid">
+            <div class="pillar-box"><div class="lbl">1. $100M Anchor</div><div class="val">${fmtUsd(p.anchorUsd)}</div></div>
+            <div class="pillar-box"><div class="lbl">2. TVL Power-Law</div><div class="val">${p.tvlMult.toFixed(2)}x</div></div>
+            <div class="pillar-box"><div class="lbl">3. Sector/Cat EB</div><div class="val">${p.sectorMult.toFixed(2)}x</div></div>
+            <div class="pillar-box"><div class="lbl">4a. 7d Growth</div><div class="val ${p.growthMult >= 1 ? 'pos' : 'neg'}">${p.growthMult.toFixed(3)}x</div></div>
+            <div class="pillar-box"><div class="lbl">4b. Maturity</div><div class="val">${p.maturityMult.toFixed(3)}x</div></div>
+          </div>
+          <div class="pillar-eq">Launch Val = ${fmtUsd(p.anchorUsd)} &times; ${p.tvlMult.toFixed(2)} &times; ${p.sectorMult.toFixed(2)} &times; ${p.growthMult.toFixed(3)} &times; ${p.maturityMult.toFixed(3)} = <strong>${fmtUsd(r.implied_value_usd)}</strong> (P25–P75: ${fmtUsd(r.p25_usd)}–${fmtUsd(r.p75_usd)})</div>
+        </div>
+        <div class="card"><h3>Sector-Matched Live Peers (${esc(r.sector)})</h3>
+          <table class="peer-tbl"><thead><tr><th>Token / Protocol</th><th>Category</th><th class="r">TVL</th><th class="r">MCap</th><th class="r">MCap/TVL</th></tr></thead><tbody>${peerRows}</tbody></table>
+        </div>
+      </div><div>
+        <div class="card"><h3>Costed Farm Waterfall (${fmtUsd(f.capitalUsd)} on ${esc(f.recChain)})</h3>
+          <div class="wf-bar"><div class="wf-pts" style="width:${wPts}%"></div><div class="wf-yld" style="width:${wYld}%"></div><div class="wf-cost" style="width:${wCost}%"></div></div>
+          <div class="wf-stats">
+            <div class="wf-cell"><div class="lbl">Points EV</div><div class="val pos">+$${f.pointsEv.toFixed(0)}</div></div>
+            <div class="wf-cell"><div class="lbl">Yield (${f.lockDays}d)</div><div class="val" style="color:var(--cyan)">+$${f.yieldEv.toFixed(0)}</div></div>
+            <div class="wf-cell"><div class="lbl">Gas+Slip</div><div class="val neg">-$${f.totalCost.toFixed(1)}</div></div>
+            <div class="wf-cell"><div class="lbl">Net EV / Alpha</div><div class="val ${f.netEv >= 0 ? 'pos' : 'neg'}">${fmtSignedUsd(f.netEv)} (${Math.round(f.alphaPerHr)}/h)</div></div>
+          </div>
+        </div>
+        <div class="card"><h3>${r.farm_steps.length}-Step ${esc(r.sector)} Playbook (${f.activeMin}m active &middot; ${f.lockDays}d)</h3><ul class="step-list">${stepItems}</ul></div>
+      </div></div>
+    </div></div>`;
+  }
+
+  function render() {
+    const dynamicAll = computeDynamicRows();
+    const filtered = sortRows(filterRows(dynamicAll));
+    const pageSize = state.sandbox ? 8 : 11;
+    const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    if (state.page > totalPages) state.page = totalPages;
+    const startIdx = (state.page - 1) * pageSize;
+    const visible = filtered.slice(startIdx, startIdx + pageSize);
+
+    const sectors = Array.from(new Set(D.rows.map(function (r) { return r.sector; }))).sort();
+    const chains = ['Ethereum', 'Base', 'Arbitrum', 'Solana', 'Monad', 'Ink', 'Stellar', 'Flare', 'Sui', 'Avalanche', 'Polygon', 'Plume Mainnet'];
+    const strongCount = dynamicAll.filter(function (r) { return r.farm.verdict === 'Strong Farm'; }).length;
+
+    const arrow = state.sortDir === 'asc' ? ' &#9650;' : ' &#9660;';
+    const thCls = function (k, right) {
+      return (right ? 'r ' : '') + (state.sortKey === k ? 'sort-active' : '');
+    };
+    const thArrow = function (k) { return state.sortKey === k ? arrow : ''; };
+
+    const rowsHtml = visible.map(function (r) {
+      const c7 = r.change_7d == null ? 0 : r.change_7d;
+      const c7Cls = c7 > 0.05 ? 'pos' : c7 < -0.05 ? 'neg' : '';
+      const f = r.farm;
+      const ch = r.chains || [];
+      const chainList = ch.slice(0, 2).join(', ') + (ch.length > 2 ? ' +' + (ch.length - 2) : '');
+      return `<tr data-slug="${esc(r.slug)}"><td class="num col-rank">#${r.rank}</td><td class="col-proto"><div class="p-main">${esc(r.name)} ${tierBadge(r.tier)}</div><div class="p-sub">${esc(r.category)} &middot; ${esc(chainList)} &middot; Rail: ${esc(f.recChain)}</div></td><td class="r num col-tvl">${fmtUsd(r.tvl_usd)}</td><td class="r num col-7d ${c7Cls}">${c7 >= 0 ? '+' : ''}${c7.toFixed(1)}%</td><td class="r num col-age">${ageLabel(r)}</td><td class="r col-val"><div class="val-main num">${fmtUsd(r.implied_value_usd)}</div><div class="val-band num">P25–P75: ${fmtUsd(r.p25_usd)}–${fmtUsd(r.p75_usd)}</div></td><td class="r col-odds"><div class="num">${Math.round(r.tge_odds * 100)}%</div><div class="odds-bar"><div class="odds-fill" style="width:${Math.round(r.tge_odds * 100)}%"></div></div></td><td class="r col-farm"><div class="farm-top">${verdictBadge(f.verdict)} <span class="num"><b>${fmtSignedUsd(f.netEv)}</b> (${f.alphaPerHr >= 0 ? '+' : ''}$${Math.round(f.alphaPerHr)}/h)</span></div><div class="farm-sub num">${f.lockDays}d &middot; ${f.activeMin}m &middot; Cost $${f.totalCost.toFixed(1)} &middot; +${f.roiPct.toFixed(1)}%</div></td></tr>`;
+    }).join('');
+
+    const sandboxHtml = state.sandbox ? `<div class="sandbox-panel"><div class="sb-sliders"><div class="sb-item"><label><span>TVL Scale &beta;</span><strong>${state.tvlBeta.toFixed(2)}</strong></label><input type="range" id="sl-tvl" min="0.35" max="0.85" step="0.01" value="${state.tvlBeta.toFixed(2)}" /></div><div class="sb-item"><label><span>7d Growth Tilt</span><strong>${state.momBeta.toFixed(3)}</strong></label><input type="range" id="sl-mom" min="0.00" max="0.20" step="0.005" value="${state.momBeta.toFixed(3)}" /></div><div class="sb-item"><label><span>Maturity Tilt</span><strong>${state.matBeta.toFixed(3)}</strong></label><input type="range" id="sl-mat" min="0.00" max="0.20" step="0.005" value="${state.matBeta.toFixed(3)}" /></div><div class="sb-item"><label><span>Farm Capital</span><strong>${fmtUsd(state.capitalUsd)}</strong></label><input type="range" id="sl-cap" min="0" max="2" step="1" value="${state.capitalUsd === 2500 ? 0 : state.capitalUsd === 10000 ? 1 : 2}" /></div></div><div class="sb-card"><div class="sb-card-head"><span class="sb-formula">log10(Val) = a0 + &beta;1*logTVL + EB(Sector,Cat) + &beta;2*tanh(7d) + &beta;3*logAge</span><button class="btn-reset" id="btn-reset-sb">Reset</button></div><div class="sb-metrics"><span>Blind LOO (all ${D.cv.nAllPeers}): <b>${D.cv.looMedFactor}x</b> vs ${D.cv.baseLooMedFactor}x starter</span><span>Walk-Forward (${D.cv.wfTestCount}): <b>${D.cv.wfMedFactor}x</b> vs ${D.cv.baseWfMedFactor}x</span><span>9-Seed Placebo: <b>${D.cv.placeboWins}/9 wins</b></span><span>TGE OOF AUC: <b>${D.tgeStats.auc}</b></span></div></div></div>` : '';
+
+    document.getElementById('app').innerHTML = `<header class="topbar"><div class="brand-row"><h1 class="brand-title">Token Radar</h1><span class="brand-sub">4-Pillar Sector-Shrunk Empirical Bayes Valuation &amp; Costed Farm Planner &middot; Snapshot ${esc(D.as_of)}</span></div><div class="kpi-pills"><div class="kpi-pill">Watchlist <strong>${D.counts.watchlist}/40</strong></div><div class="kpi-pill">Pre-Token <strong>${D.counts.boardTotal}</strong></div><div class="kpi-pill">Strong Farm (${fmtUsd(state.capitalUsd)}) <strong>${strongCount}</strong></div></div></header><div class="integrity-strip"><div class="int-group"><span class="int-tag">BLIND HELD-OUT VERIFIED</span><span class="int-item"><span>Universe:</span> <b>${D.counts.total}</b> (${D.counts.boardTotal} ranked, ${D.counts.liveRaw} live, ${D.counts.excluded} infra/wrappers)</span><span class="int-item"><span>LOO-CV (all ${D.cv.nAllPeers}):</span> <b>${D.cv.looMedFactor}x med err</b> (log MAE ${D.cv.looLogMae} vs ${D.cv.baseLooLogMae} starter)</span><span class="int-item"><span>Walk-Forward:</span> <b>${D.cv.wfMedFactor}x</b> vs ${D.cv.baseWfMedFactor}x</span></div><div class="int-group"><span class="int-item"><span>Placebo:</span> <b>${D.cv.placeboWins}/9 seeds beaten</b></span><span class="int-item"><span>TGE Readiness:</span> <b>AUC ${D.tgeStats.auc}</b></span></div></div><section class="controls"><div class="ctrl-left"><div class="seg" id="seg-tier">${[['all', 'All (' + D.counts.boardTotal + ')'], ['watchlist', 'Watchlist (' + D.counts.watchlist + ')'], ['expanded', 'Exp &ge;$50M'], ['early', 'Early <$50M']].map(function (it) { return `<button class="btn-seg ${state.tier === it[0] ? 'active' : ''}" data-tier="${it[0]}">${it[1]}</button>`; }).join('')}</div><div class="seg" id="seg-verdict">${['all', 'Strong Farm', 'Selective', 'Skip'].map(function (v) { return `<button class="btn-seg ${state.verdict === v ? 'active' : ''}" data-verdict="${v}">${v === 'all' ? 'All Verdicts' : v}</button>`; }).join('')}</div><button class="btn-toggle ${state.lowGas ? 'active' : ''}" id="btn-lowgas">Low-Gas Chains</button></div><div class="ctrl-right"><select class="sel" id="sel-sector"><option value="all">All Sectors</option>${sectors.map(function (s) { return `<option value="${esc(s)}" ${state.sector === s ? 'selected' : ''}>${esc(s)}</option>`; }).join('')}</select><select class="sel" id="sel-chain"><option value="all">All Chains</option>${chains.map(function (c) { return `<option value="${esc(c)}" ${state.chain === c ? 'selected' : ''}>${esc(c)}</option>`; }).join('')}</select><input class="inp" id="inp-search" type="search" placeholder="Search protocol..." value="${esc(state.search)}" /><div class="seg" id="seg-cap" title="Farm capital tier">${[[2500, '$2.5k'], [10000, '$10k'], [50000, '$50k']].map(function (c) { return `<button class="btn-seg ${state.capitalUsd === c[0] ? 'active' : ''}" data-cap="${c[0]}">${c[1]}</button>`; }).join('')}</div><button class="btn-toggle btn-sandbox ${state.sandbox ? 'active' : ''}" id="btn-sandbox">4-Pillar Sandbox</button></div></section>${sandboxHtml}<main id="board-main" class="table-card"><table><thead><tr><th class="col-rank" data-sort="rank">#</th><th class="col-proto ${thCls('name', false)}" data-sort="name">Protocol / Sector / Rail${thArrow('name')}</th><th class="col-tvl ${thCls('tvl_usd', true)}" data-sort="tvl_usd">TVL${thArrow('tvl_usd')}</th><th class="col-7d ${thCls('change_7d', true)}" data-sort="change_7d">7d &Delta;${thArrow('change_7d')}</th><th class="col-age ${thCls('ageDays', true)}" data-sort="ageDays">Age${thArrow('ageDays')}</th><th class="col-val ${thCls('implied_value_usd', true)}" data-sort="implied_value_usd">Implied Launch Val${thArrow('implied_value_usd')}</th><th class="col-odds ${thCls('tge_odds', true)}" data-sort="tge_odds">TGE Odds${thArrow('tge_odds')}</th><th class="col-farm ${thCls('alphaPerHr', true)}" data-sort="alphaPerHr">Farmer Alpha (${fmtUsd(state.capitalUsd)})${thArrow('alphaPerHr')}</th></tr></thead><tbody>${rowsHtml || '<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:24px;">No protocols match the current filters.</td></tr>'}</tbody></table><div class="table-foot"><span>Showing <b class="num">${filtered.length ? startIdx + 1 : 0}&ndash;${Math.min(startIdx + visible.length, filtered.length)}</b> of <b class="num">${filtered.length}</b> pre-token protocols &middot; Click any row for 4-pillar breakdown &amp; peers</span><div class="pager"><button class="btn-page" id="btn-prev" ${state.page <= 1 ? 'disabled' : ''}>Prev</button><span class="num">Page ${state.page} / ${totalPages}</span><button class="btn-page" id="btn-next" ${state.page >= totalPages ? 'disabled' : ''}>Next</button></div></div></main>${state.selectedSlug ? renderModal(dynamicAll) : ''}`;
+
+    bindEvents();
+  }
+
+  let bound = false;
+  function bindEvents() {
+    if (bound) return;
+    bound = true;
+    const app = document.getElementById('app');
+    app.addEventListener('click', function (e) {
+      const t = e.target;
+      if (t.dataset.tier) { state.tier = t.dataset.tier; state.page = 1; render(); }
+      else if (t.dataset.verdict) { state.verdict = t.dataset.verdict; state.page = 1; render(); }
+      else if (t.dataset.cap) { state.capitalUsd = Number(t.dataset.cap); render(); }
+      else if (t.id === 'btn-lowgas') { state.lowGas = !state.lowGas; state.page = 1; render(); }
+      else if (t.id === 'btn-sandbox') { state.sandbox = !state.sandbox; state.page = 1; render(); }
+      else if (t.id === 'btn-prev' && state.page > 1) { state.page--; render(); }
+      else if (t.id === 'btn-next') { state.page++; render(); }
+      else if (t.id === 'btn-close-modal' || t.id === 'modal-bg') { state.selectedSlug = null; render(); }
+      else if (t.id === 'btn-reset-sb') {
+        state.tvlBeta = D.modelParams.beta[1]; state.momBeta = D.modelParams.beta[2];
+        state.matBeta = D.modelParams.beta[3]; state.capitalUsd = 10000; render();
+      } else {
+        const th = t.closest('th[data-sort]');
+        if (th) {
+          const k = th.dataset.sort === 'rank' ? 'implied_value_usd' : th.dataset.sort;
+          if (state.sortKey === k) state.sortDir = state.sortDir === 'desc' ? 'asc' : 'desc';
+          else { state.sortKey = k; state.sortDir = k === 'name' ? 'asc' : 'desc'; }
+          state.page = 1; render(); return;
+        }
+        const tr = t.closest('tbody tr[data-slug]');
+        if (tr) { state.selectedSlug = tr.dataset.slug; render(); }
+      }
+    });
+    app.addEventListener('change', function (e) {
+      const t = e.target;
+      if (t.id === 'sel-sector') { state.sector = t.value; state.page = 1; render(); }
+      else if (t.id === 'sel-chain') { state.chain = t.value; state.page = 1; render(); }
+    });
+    app.addEventListener('input', function (e) {
+      const t = e.target;
+      if (t.id === 'inp-search') {
+        const pos = t.selectionStart;
+        state.search = t.value; state.page = 1; render();
+        const ni = document.getElementById('inp-search');
+        if (ni) { ni.focus(); ni.setSelectionRange(pos, pos); }
+      } else if (t.id === 'sl-tvl') { state.tvlBeta = Number(t.value); render(); }
+      else if (t.id === 'sl-mom') { state.momBeta = Number(t.value); render(); }
+      else if (t.id === 'sl-mat') { state.matBeta = Number(t.value); render(); }
+      else if (t.id === 'sl-cap') { state.capitalUsd = [2500, 10000, 50000][Number(t.value)] || 10000; render(); }
+    });
+  }
+
+  window.addEventListener('hashchange', function () { parseHash(); render(); });
+  parseHash();
+  render();
 })();
