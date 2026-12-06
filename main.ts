@@ -1,4 +1,4 @@
-// Entrypoint for token-radar-01 (radar-v7, Node 22, standard library only).
+// Entrypoint for token-radar-01 (radar-v8, Node 22, standard library only).
 // Shares dashboard/model.js identically with the static dashboard, emits board.json,
 // data.js, dashboard/audit.json, copies dashboard/ and screenshots/, and writes dossier.json.
 
@@ -95,10 +95,10 @@ if (!prepOnly) {
   });
   writeFileSync(join(outDir, 'dossier.json'), dossier);
   process.stdout.write(
-    `token-radar: ${payload.counts.total} -> ${payload.counts.ranked} ranked (${payload.counts.watchlist} wl + ${payload.counts.early} early), ${payload.counts.live} live, ${payload.counts.excluded} set-aside\n` +
-      `token-radar: LOO95=${payload.validation.val_final.loo_medf}x (MAE ${payload.validation.val_final.loo_mae}x vs ${payload.validation.val_starter.loo_mae}x), WF${payload.validation.wf_val_n}=${payload.validation.val_final.wf_medf}x (MAE ${payload.validation.val_final.wf_mae}x), placebo_pass=${payload.placebo_control.passed}\n` +
-      `token-radar: dossier.json ${dossier.length} bytes (${dashFiles.length + 1} dashboard files, ${shotFiles.length} screenshots)\n`,
+    `token-radar-v8: ${payload.counts.total} -> ${payload.counts.ranked} ranked (${payload.counts.watchlist} wl + ${payload.counts.early} early), ${payload.counts.live} live, ${payload.counts.excluded} set-aside\n` +
+      `token-radar-v8: LOO95=${payload.validation.val_final.loo_medf}x (MAE ${payload.validation.val_final.loo_mae}x vs ${payload.validation.val_starter.loo_mae}x), WF${payload.validation.wf_val_n}=${payload.validation.val_final.wf_mae}x, placebo_pass=${payload.placebo_control.passed} (${payload.placebo_control.val_seeds_failed}/12 & ${payload.placebo_control.odds_seeds_failed}/12)\n` +
+      `token-radar-v8: dossier.json ${dossier.length} bytes (${dashFiles.length + 1} dashboard files, ${shotFiles.length} screenshots)\n`,
   );
 } else {
-  process.stdout.write(`token-radar: prep-only wrote board.json, data.js, and dashboard/audit.json to ${outDir}\n`);
+  process.stdout.write(`token-radar-v8: prep-only wrote board.json, data.js, and dashboard/audit.json to ${outDir}\n`);
 }
