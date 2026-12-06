@@ -1,4 +1,4 @@
-// Token Launch Radar v8 — Offline Dashboard UI sharing window.RadarModel.
+// Token Launch Radar v9 — Offline Dashboard UI sharing window.RadarModel.
 (function(){'use strict';
 var D=window.TOKEN_RADAR,RM=window.RadarModel;if(!D||!RM)return;
 var app=document.getElementById('app'),DEF_P=Object.assign({},D.params),DEF_C=Object.assign({},D.curve),st={tab:'pre-token',tier:'all',verdict:'all',category:'all',chain:'all',q:'',sort:'implied',dir:-1,selected:null,sandbox:false,capScale:1,params:Object.assign({},D.params),curve:Object.assign({},D.curve)},
@@ -25,7 +25,7 @@ var app=document.getElementById('app'),DEF_P=Object.assign({},D.params),DEF_C=Ob
 
 function topbar(){
   var c=D.counts,pct=n=>((n/c.total)*100).toFixed(1)+'%';
-  return el('header',{class:'topbar'},dv('brand-row',radarMark(),dv('brand-text',el('h1',{text:'Token Launch Radar'}),el('p',{class:'brand-sub',text:`Snapshot ${D.as_of} · E[Val|tok]=TVL^${D.curve.slope_tvl.toFixed(2)} × P(token|Cat,Age,TVL,7d) (${D.params.version}) · Zero test-set filtering`}))),dv('u-box',dv('u-head',sp('','4-Lane 758-Protocol Ledger'),sp('mono',`${c.total} / ${c.total} accounted`)),dv('p-bar',[['seg-wl',c.watchlist],['seg-er',c.early],['seg-lv',c.live],['seg-ex',c.excluded]].map(s=>dv(s[0],{style:'width:'+pct(s[1])}))),dv('p-leg',[['seg-wl',c.watchlist+' Watchlist >=$50M'],['seg-er',c.early+' Early <$50M'],['seg-lv',c.live+' Live Peers'],['seg-ex',c.excluded+' Set-Aside']].map(s=>el('span',null,el('i',{class:'dot '+s[0]}),s[1])))));
+  return el('header',{class:'topbar'},dv('brand-row',radarMark(),dv('brand-text',el('h1',{text:'Token Launch Radar'}),el('p',{class:'brand-sub',text:`Snapshot ${D.as_of} · DL records-no-token radar · E[Val|tok]=TVL^${D.curve.slope_tvl.toFixed(2)} × P(token|Cat,Age,TVL,7d) (${D.params.version})`}))),dv('u-box',dv('u-head',sp('','4-Lane 758-Protocol Ledger'),sp('mono',`${c.total} / ${c.total} accounted`)),dv('p-bar',[['seg-wl',c.watchlist],['seg-er',c.early],['seg-lv',c.live],['seg-ex',c.excluded]].map(s=>dv(s[0],{style:'width:'+pct(s[1])}))),dv('p-leg',[['seg-wl',c.watchlist+' Watchlist >=$50M'],['seg-er',c.early+' Early <$50M'],['seg-lv',c.live+' Live Peers'],['seg-ex',c.excluded+' Set-Aside']].map(s=>el('span',null,el('i',{class:'dot '+s[0]}),s[1])))));
 }
 
 function scatterSvg(hiRow){
@@ -67,7 +67,7 @@ function integrityStrip(){
 
 function kpiStrip(all){
   if(st.sandbox)return null;var c=D.counts,v=D.validation,str=all.filter(r=>r.live_farm.verdict==='Strong Farm').length,sel=all.filter(r=>r.live_farm.verdict==='Selective').length,tot=all.reduce((s,r)=>s+r.live_implied,0),card=(l,vl,s)=>dv('kpi',sp('kpi-l',l),el('b',{class:'kpi-v mono',text:vl}),sp('kpi-s',s));
-  return el('section',{class:'kpis'},card('Watchlist Floor (>= $50M)',`${c.watchlist} / ${c.watchlist} (100%)`,'Sole >=$50M tier; 17 off-WL set aside'),card('Pre-Token Radar Ranked',`${c.ranked} Protocols`,`Aggregate EV ${fU(tot)} · ${c.early} early <$50M`),card('Farm Verdicts ($10k Basis)',`${str} Strong · ${sel} Sel`,`${all.length-str-sel} Skip · Multi-tier $2.5k/$10k/$50k`),card('Power-Law × Odds Model',`TVL^${st.curve.slope_tvl.toFixed(2)} × P(tok)`,`LOO P25–P75 ${v.loo_bear_mult}x–${v.loo_bull_mult}x · Zero test trim`));
+  return el('section',{class:'kpis'},card('Watchlist Floor (>= $50M)',`${c.watchlist} / ${c.watchlist} (100%)`,'Sole >=$50M tier; 17 off-WL set aside'),card('No-Token Recorded Ranked',`${c.ranked} Protocols`,`DL records no token · EV ${fU(tot)} · ${c.early} <$50M`),card('Farm Verdicts ($10k Basis)',`${str} Strong · ${sel} Sel`,`${all.length-str-sel} Skip · Multi-tier $2.5k/$10k/$50k`),card('Power-Law × Odds Model',`TVL^${st.curve.slope_tvl.toFixed(2)} × P(tok)`,`LOO P25–P75 ${v.loo_bear_mult}x–${v.loo_bull_mult}x · Zero test trim`));
 }
 
 function toolbar(all,filt){
@@ -79,7 +79,7 @@ function toolbar(all,filt){
   var hasF=st.tier!=='all'||st.verdict!=='all'||st.category!=='all'||st.chain!=='all'||st.q.trim()!=='',sTvl=filt.reduce((s,r)=>s+r.tvl_usd,0),sEv=filt.reduce((s,r)=>s+r.live_implied,0),sNet=filt.reduce((s,r)=>s+r.live_farm.net_ev_usd,0);
   var clr=()=>{st.tier='all';st.verdict='all';st.category='all';st.chain='all';st.q='';st.sort='implied';U.writeH();render();},topF=all.filter(r=>r.live_farm.verdict==='Strong Farm'&&r.tvl_usd>=5e7).sort((a,b)=>b.live_farm.net_per_hr-a.live_farm.net_per_hr).slice(0,4);
   return el('div',null,
-    dv('toolbar',dv('vtabs',[['pre-token',`Pre-Token Ranked (${D.counts.ranked})`],['live',`Live Token Peers (${D.counts.live})`],['excluded',`Set-Aside (${D.counts.excluded})`]].map(t=>pl(st.tab,t[0],t[1],()=>{st.tab=t[0];U.writeH();render();}))),st.tab!=='pre-token'?null:dv('filters',sr,dv('pills',[['all','All'],['watchlist','Watchlist (40)'],['early','Early <$50M']].map(x=>pl(st.tier,x[0],x[1],()=>{st.tier=x[0];U.writeH();render();}))),dv('pills',[['all','All Verdicts'],['Strong Farm','Strong Farm'],['Selective','Selective'],['Skip','Skip']].map(x=>pl(st.verdict,x[0],x[1],()=>{st.verdict=x[0];U.writeH();render();}))),sel('Category',[['all',`All categories (${cats.length})`]].concat(cats.map(c=>[c,c])),st.category,v=>{st.category=v;}),sel('Chain',[['all',`All chains (${chs.length})`]].concat(chs.map(c=>[c,`${c} (${chC[c]})`])),st.chain,v=>{st.chain=v;}))),
+    dv('toolbar',dv('vtabs',[['pre-token',`No-Token Ranked (${D.counts.ranked})`],['live',`Live Token Peers (${D.counts.live})`],['excluded',`Set-Aside (${D.counts.excluded})`]].map(t=>pl(st.tab,t[0],t[1],()=>{st.tab=t[0];U.writeH();render();}))),st.tab!=='pre-token'?null:dv('filters',sr,dv('pills',[['all','All'],['watchlist','Watchlist (40)'],['early','Early <$50M']].map(x=>pl(st.tier,x[0],x[1],()=>{st.tier=x[0];U.writeH();render();}))),dv('pills',[['all','All Verdicts'],['Strong Farm','Strong Farm'],['Selective','Selective'],['Skip','Skip']].map(x=>pl(st.verdict,x[0],x[1],()=>{st.verdict=x[0];U.writeH();render();}))),sel('Category',[['all',`All categories (${cats.length})`]].concat(cats.map(c=>[c,c])),st.category,v=>{st.category=v;}),sel('Chain',[['all',`All chains (${chs.length})`]].concat(chs.map(c=>[c,`${c} (${chC[c]})`])),st.chain,v=>{st.chain=v;}))),
     st.tab==='pre-token'&&hasF?dv('slice-bar',sp('mono',`Filtered slice (${Math.round(10*st.capScale)}k basis): ${filt.length} / ${all.length} · TVL ${fU(sTvl)} · EV ${fU(sEv)} · Net ${sNet>=0?'+$':'-$'}${Math.abs(sNet).toFixed(1)}`),el('button',{type:'button',class:'btn',text:'Clear',onclick:clr})):null,
     st.tab==='pre-token'&&!hasF&&!st.sandbox&&topF.length?dv('alpha-bar',el('span',null,el('b',{text:'Size ≠ Farm ROI:'}),' Top $10k $/hr Watchlist Farms:'),dv('alpha-chips',topF.map(r=>el('button',{type:'button',class:'alpha-chip mono',text:`#${r.live_rank} ${r.name.split(' ').slice(0,2).join(' ')} +$${Math.round(r.live_farm.net_per_hr)}/h`,onclick:()=>openModal(r.slug)})))):null
   );
@@ -87,18 +87,18 @@ function toolbar(all,filt){
 
 function preTable(filt){
   var list=U.sortL(filt);if(!list.length)return dv('panel',dv('empty',el('h3',{text:'No matching protocols'}),el('button',{type:'button',class:'btn btn-pri',text:'Reset',onclick:()=>{st.tier='all';st.verdict='all';st.category='all';st.chain='all';st.q='';U.writeH();render();}})));
-  var mx=Math.max(...list.map(r=>r.live_implied))||1,vLbl=v=>v==='Strong Farm'?'vs':v==='Selective'?'vl':'vk2';
+  var vLbl=v=>v==='Strong Farm'?'vs':v==='Selective'?'vl':'vk2',loB=Math.log10(Math.max(1,Math.min(...list.map(r=>r.live_bear)))),hiB=Math.log10(Math.max(10,Math.max(...list.map(r=>r.live_bull)))),spn=Math.max(0.5,hiB-loB),lP=v=>Math.max(0,Math.min(100,((Math.log10(Math.max(1,v))-loB)/spn)*100));
   return dv('panel',dv('twrap',el('table',{class:'mtbl'+(st.sandbox?' compact':'')},
     el('thead',null,el('tr',null,U.sTh('implied','#'),U.sTh('name','Protocol'),U.sTh('tvl','TVL'),U.sTh('growth','7d Δ'),U.sTh('age','Age'),U.sTh('ptok','P(token)'),U.sTh('cond','E[Val|tok]'),U.sTh('implied','Implied Val (P25–P75)'),U.sTh('nph','$10k Farm EV · Verdict'))),
     el('tbody',null,list.map(r=>{
-      var ch=r.chains?.length?r.chains.slice(0,2).join(', ')+(r.chains.length>2?' +'+(r.chains.length-2):''):'unlisted',gC=r.change_7d===null?'':r.change_7d>=0?'pos':'neg',fm=r.live_farm;
+      var ch=r.chains?.length?r.chains.slice(0,2).join(', ')+(r.chains.length>2?' +'+(r.chains.length-2):''):'unlisted',gC=r.change_7d===null?'':r.change_7d>=0?'pos':'neg',fm=r.live_farm,p0=lP(r.live_bear),p1=lP(r.live_bull),pm=lP(r.live_implied);
       return el('tr',{class:'clk'+(st.selected===r.slug?' sel':''),tabindex:'0',onclick:()=>openModal(r.slug),onkeydown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openModal(r.slug);}}},
         tr(String(r.live_rank),'mono'),
         el('td',null,dv('pc',dv('pt',el('b',{text:r.name}),tg(r.tier==='watchlist'?'t-wl':'t-er',r.tier==='watchlist'?'WL':'EARLY'),r.caveat?tg('t-cav',r.caveat.label):null),sp('ps',(r.category||'Other')+' · '+ch+(r.driver?' · '+r.driver:'')))),
         tr(fU(r.tvl_usd),'mono'),tr(fP(r.change_7d),'mono '+gC),tr(fA(r.age_days),'mono'),
         el('td',null,dv('ow',dv('ot',dv('of',{style:'width:'+Math.round(r.p_token*100)+'%'})),sp('mono',Math.round(r.p_token*100)+'%'))),
         tr(fU(r.live_cond),'mono'),
-        el('td',null,dv('iw',dv('bt',dv('bf',{style:'width:'+Math.max(4,Math.round(r.live_implied/mx*100))+'%'})),el('div',null,el('b',{class:'mono',text:fU(r.live_implied)}),sp('rsub mono',fU(r.live_bear)+'–'+fU(r.live_bull))))),
+        el('td',null,dv('iw',dv('bt',dv('bf',{style:`left:${p0.toFixed(1)}%;width:${Math.max(6,p1-p0).toFixed(1)}%`}),dv('bd',{style:`left:${pm.toFixed(1)}%`})),el('div',null,el('b',{class:'mono',text:fU(r.live_implied)}),sp('rsub mono',fU(r.live_bear)+'–'+fU(r.live_bull))))),
         el('td',null,dv('vt',tg(vLbl(fm.verdict),fm.verdict),fm.outflow_tag?tg(fm.outflow_watch?'vk2':'vl',fm.outflow_tag):null),sp('rsub mono',`${fm.net_ev_usd>=0?'+$':'-$'}${Math.abs(fm.net_ev_usd).toFixed(1)} (${fm.net_per_hr>=0?'+$':'-$'}${Math.abs(fm.net_per_hr).toFixed(0)}/h)`))
       );
     }))
@@ -108,11 +108,11 @@ function preTable(filt){
 var modal=el('dialog',{class:'dm',id:'detail-modal','aria-labelledby':'modal-title'});modal.addEventListener('close',()=>{st.selected=null;U.writeH();});
 function openModal(slug){
   var r=U.compRows().find(x=>x.slug===slug);if(!r)return;st.selected=slug;U.writeH();modal.textContent='';
-  var fm=r.live_farm,tC=r.tier==='watchlist'?'t-wl':'t-er',vC=fm.verdict==='Strong Farm'?'vs':fm.verdict==='Selective'?'vl':'vk2';
+  var fm=r.live_farm,tC=r.tier==='watchlist'?'t-wl':'t-er',vC=fm.verdict==='Strong Farm'?'vs':fm.verdict==='Selective'?'vl':'vk2',v=D.validation,evPct=12+76*(-Math.log10(v.loo_bear_mult)/(Math.log10(v.loo_bull_mult)-Math.log10(v.loo_bear_mult)));
   modal.appendChild(dv('mh',el('div',null,dv('mt',tg(tC+' mono',`Rank #${r.live_rank} / ${D.counts.ranked}`),tg(tC,r.tier==='watchlist'?'Watchlist >=$50M':'Early <$50M'),fm.outflow_tag?tg(fm.outflow_watch?'vk2':'vl',fm.outflow_tag):null,r.caveat?tg('t-cav',r.caveat.label):null,el('h2',{id:'modal-title',text:r.name})),el('p',{class:'mm',text:`${r.sector} (${r.category||'Other'}) · Rail: ${fm.chain} · Chains: ${r.chains.join(', ')||'unlisted'}`})),el('button',{type:'button',class:'btn',text:'Close (Esc)',onclick:()=>modal.close()})));
   modal.appendChild(dv('mg',
     dv('ml',
-      dv('vh',dv('vht',el('div',null,sp('kpi-l',`Implied Val = ${Math.round(r.p_token*1e3)/10}% × ${fU(r.live_cond)}`),dv('vhn mono',fU(r.live_implied))),sp('b-ok mono',r.live_implied===r.implied_value_usd&&!isCust()?'Matches board.json':'Custom sandbox')),dv('btr',dv('bfl')),dv('br mono',sp('',`LOO P25 (${D.validation.loo_bear_mult}x): ${fU(r.live_bear)}`),sp('','EV: '+fU(r.live_implied)),sp('',`LOO P75 (${D.validation.loo_bull_mult}x): ${fU(r.live_bull)}`))),
+      dv('vh',dv('vht',el('div',null,sp('kpi-l',`Implied Val = ${Math.round(r.p_token*1e3)/10}% × ${fU(r.live_cond)}`),dv('vhn mono',fU(r.live_implied))),sp('b-ok mono',r.live_implied===r.implied_value_usd&&!isCust()?'Matches board.json':'Custom sandbox')),dv('btr',dv('bfl'),dv('bd',{style:`left:${evPct.toFixed(1)}%`})),dv('br mono',sp('',`LOO P25 (${v.loo_bear_mult}x): ${fU(r.live_bear)}`),sp('','EV (1.00x): '+fU(r.live_implied)),sp('',`LOO P75 (${v.loo_bull_mult}x): ${fU(r.live_bull)}`))),
       el('div',null,dv('sttl','Live Size-Curve Position (★ Target vs 4 Sector Peers)'),scatterSvg(r)),
       el('div',null,dv('sttl',`Snapshot Decomposition (${st.params.version})`),el('table',{class:'atbl'},el('tbody',null,[[`TVL Power-Law (${fU(r.tvl_usd)} · b=${st.curve.slope_tvl.toFixed(2)})`,`E[Val|tok] = ${fU(r.live_cond)}`],[`Launch Odds (${fA(r.age_days)} · Cat+Age+TVL+7d)`,`P(token) ${(r.p_token*100).toFixed(1)}% -> ${fU(r.live_implied)}`],[`7d Growth (${fP(r.change_7d)})`,`${fm.growth_regime} · ${fm.dil_factor.toFixed(3)}x dil · ${fm.hold_days}d`]].map(x=>el('tr',null,tr(x[0]),tr(x[1],'mono')))))),
       el('div',null,dv('sttl',`Sector-Matched Live Peers (${r.sector})`),el('table',{class:'ptbl'},el('thead',null,el('tr',null,['Peer','TVL','MCap','MCap/TVL'].map(h=>el('th',{text:h})))),el('tbody',null,(r.peers||[]).map(pr=>el('tr',null,el('td',null,sp('',`${pr.name} (${pr.symbol}) `),tg(pr.same_cat?'t-er':'t-wl',pr.same_cat?'Cat':'Sec')),tr(fU(pr.tvl_usd),'mono'),tr(fU(pr.mcap_usd),'mono'),tr(pr.ratio.toFixed(2)+'x','mono'))))))
@@ -130,6 +130,6 @@ function openModal(slug){
   ));
   if(!modal.open)modal.showModal();
 }
-function render(){var all=U.compRows(),filt=U.filtRows(all);app.textContent='';app.appendChild(dv('shell',topbar(),integrityStrip(),kpiStrip(all),toolbar(all,filt),st.tab==='pre-token'?preTable(filt):st.tab==='live'?U.liveTbl():U.exclTbl(),el('footer',{class:'foot'},sp('','Source: '+D.source),sp('','Estimates from frozen snapshot figures, never financial advice.'))));if(!modal.isConnected)app.appendChild(modal);if(st.selected&&!modal.open)openModal(st.selected);}
+function render(){var all=U.compRows(),filt=U.filtRows(all);app.textContent='';app.appendChild(dv('shell',topbar(),integrityStrip(),kpiStrip(all),toolbar(all,filt),st.tab==='pre-token'?preTable(filt):st.tab==='live'?U.liveTbl():U.exclTbl(),el('footer',{class:'foot'},sp('','Source: '+D.source),sp('','Snapshot records no token (gecko_id & symbol null); frozen-data estimates, never financial advice.'))));if(!modal.isConnected)app.appendChild(modal);if(st.selected&&!modal.open)openModal(st.selected);}
 U.readH();render();window.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal.open)modal.close();});
 })();

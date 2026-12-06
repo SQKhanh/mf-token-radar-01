@@ -1,9 +1,9 @@
-// Token Launch Radar v8 — 758 Ledger, Blind LOO-95/WF-47 Valuation, 12-Seed Permutation Placebo & Multi-Tier Farm Economics.
+// Token Launch Radar v9 — 758 Ledger, Blind Signed-Quantile LOO-95/WF-47, 12-Seed Placebo & Crowding-Adjusted Farm Economics.
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.RadarModel=factory();})(typeof globalThis!=='undefined'?globalThis:this,function(){'use strict';
 var EXCL={Bridge:1,'Canonical Bridge':1,'Liquid Staking':1,'Liquid Restaking':1,'Restaked BTC':1,CEX:1};
 var NON_WL=Object.assign({'Cross Chain Bridge':1,'Stablecoin Wrapper':1},EXCL);
 var VER_RE=/\s(V\d+(\.\d+)?|v\d+(\.\d+)?|\d+\.\d+)$/,WRP_RE=/\b(wrapped|staked|staking)\b/i,EXC_RE=/^(Binance|Coinbase|Bybit|Kraken|Bitget|OKX|Bitfinex|Gemini)\b/i;
-var DEFAULT_PARAMS={version:'radar-v8',train_ratio_min:0.01,train_ratio_max:10,huber_delta:0.5,ridge_lambda:0.1,wf_min_train:30,placebo_seeds:[1,2,3,4,5,6,7,8,9,10,11,12],growth_floor:-50,growth_cap:120,odds_prior_k:8,odds_floor:0.08,odds_cap:0.92,unknown_age_days:365,airdrop_pool_pct:0.10,dil_sensitivity:0.35,tier_caps_usd:[2500,10000,50000],default_cap_usd:10000};
+var DEFAULT_PARAMS={version:'radar-v9',train_ratio_min:0.01,train_ratio_max:10,huber_delta:0.5,ridge_lambda:0.1,wf_min_train:30,placebo_seeds:[1,2,3,4,5,6,7,8,9,10,11,12],growth_floor:-50,growth_cap:120,odds_prior_k:8,odds_floor:0.08,odds_cap:0.92,unknown_age_days:365,airdrop_pool_pct:0.10,dil_sensitivity:0.35,tier_caps_usd:[2500,10000,50000],default_cap_usd:10000};
 var cl=(v,lo,hi)=>Math.min(hi,Math.max(lo,v)),r2=v=>Math.round(v*100)/100,r3=v=>Math.round(v*1e3)/1e3,r4=v=>Math.round(v*1e4)/1e4,cp=(o,x)=>Object.assign({},o,x);
 var byS=(a,b)=>a<b?-1:a>b?1:0,sig=z=>1/(1+Math.exp(-cl(z,-20,20))),isNoTok=p=>p.mcap_usd===null&&p.gecko_id===null&&p.symbol===null,gTanh=g=>Math.tanh(cl(g===null?0:g,-50,120)/35);
 var sum=(a,f)=>a.reduce((s,x)=>s+f(x),0),dot=(v,w)=>v.reduce((s,x,i)=>s+x*w[i],0),pow10=z=>Math.max(1,Math.pow(10,z)),byDate=l=>l.filter(x=>x.listed_at!==null).sort((a,b)=>byS(a.listed_at,b.listed_at)||byS(a.slug,b.slug));
@@ -20,7 +20,7 @@ function sectorOf(cat){
 }
 function permuteIdx(n,sd){var a=[],s=(2166136261^Math.imul(sd,2654435761))>>>0;for(var i=0;i<n;i++)a.push(i);for(var k=n-1;k>0;k--){s^=s<<13;s>>>=0;s^=s>>>17;s^=s<<5;s>>>=0;var j=s%(k+1),t=a[k];a[k]=a[j];a[j]=t;}return a;}
 function solveLin(A,b){var n=b.length,M=A.map((r,i)=>r.concat([b[i]]));for(var i=0;i<n;i++){var mr=i;for(var r=i+1;r<n;r++)if(Math.abs(M[r][i])>Math.abs(M[mr][i]))mr=r;var t=M[i];M[i]=M[mr];M[mr]=t;var pv=M[i][i]||1e-12;for(var c=i;c<=n;c++)M[i][c]/=pv;for(var k=0;k<n;k++)if(k!==i){var f=M[k][i];for(var c2=i;c2<=n;c2++)M[k][c2]-=f*M[i][c2];}}return M.map(r=>r[n]);}
-function protocolCaveat(p){var c=p.category||'';if(c==='Risk Curators'||c==='Onchain Capital Allocator')return{label:'Curator vault',note:'Curated vault; launch depends on curator.'};if(c==='CDP'||c==='Stablecoin Wrapper')return{label:'Unverified on DL',note:'DefiLlama gecko_id=null; verify externally.'};if(c==='Chain'||c==='Payments'||c==='CeDeFi')return{label:'Infra / DL null',note:'Verify fee-only infra vs token-backed.'};return null;}
+function protocolCaveat(p){var c=p.category||'';if(c==='Risk Curators'||c==='Onchain Capital Allocator')return{label:'Curator vault',note:'Curated vault; DL records no token.'};if(c==='CDP'||c==='Stablecoin Wrapper')return{label:'Unverified on DL',note:'DL records no token (gecko_id=null); verify externally.'};if(c==='Chain'||c==='Payments'||c==='CeDeFi')return{label:'Infra / DL null',note:'DL records no token; verify fee-only vs token.'};return null;}
 function classifyUniverse758(snap){
   var wl={},roots={},ranked=[],live=[],excl=[],rc={};snap.watchlist.forEach(s=>{wl[s]=1;});
   snap.protocols.forEach(p=>{if(isNoTok(p))return;var r=p.slug.split('-')[0]||'';if(r.length>=4&&!roots[r])roots[r]=p.symbol||p.gecko_id||p.slug;});
@@ -89,7 +89,7 @@ function runDualHeldOutValidation(ap,os,prm){
   var o0=oE[0],o4=oE[4],oPR=sds.map(sd=>{var idx=permuteIdx(os.length,sd);return evO('Permuted Placebo (12s)',os.map((o,i)=>cp(o,{category:os[idx[i]].category,x_age:os[idx[i]].x_age,x_tvl:os[idx[i]].x_tvl,x_gt:os[idx[i]].x_gt})),[x=>x.x_age,x=>x.x_tvl,x=>x.x_gt],true,[2,2,30],'FAIL_CTRL');});
   var oFC=oPR.filter(r=>r.cv_auc<o4.cv_auc&&r.cv_brier>o4.cv_brier&&r.wf_brier>o4.wf_brier).length,oPlc=avgM(oPR,['cv_auc','cv_brier','wf_brier']);['cv_auc','cv_brier','wf_brier'].forEach(k=>{oPlc[k]=r4(oPlc[k]);});
   var strip=o=>{var c=cp(o);delete c.looErrs;return c;},dOL=byDate(os).length;
-  return{peer_count:ap.length,train_band_count:ap.filter(x=>x.band).length,wf_val_n:dated.length-wfS,odds_n:os.length,wf_odds_n:dOL-Math.floor(dOL*0.5),loo_bear_mult:r2(pow10(q25)),loo_bull_mult:r2(pow10(q75)),loo_iqr_cov_pct:r2(iqr*100),val_starter:strip(vSt),val_intercept:strip(vInt),val_final:strip(vFin),val_placebo:strip(vPlc),val_seeds_failed:vFC,odds_base:o0,odds_final:o4,odds_placebo:oPlc,odds_seeds_failed:oFC,ablation:evE.concat([vPlc]).map(strip).concat(oE,[oPlc])};
+  return{peer_count:ap.length,train_band_count:ap.filter(x=>x.band).length,wf_val_n:dated.length-wfS,odds_n:os.length,wf_odds_n:dOL-Math.floor(dOL*0.5),loo_bear_mult:r2(Math.pow(10,q25)),loo_bull_mult:r2(Math.pow(10,q75)),loo_iqr_cov_pct:r2(iqr*100),val_starter:strip(vSt),val_intercept:strip(vInt),val_final:strip(vFin),val_placebo:strip(vPlc),val_seeds_failed:vFC,odds_base:o0,odds_final:o4,odds_placebo:oPlc,odds_seeds_failed:oFC,ablation:evE.concat([vPlc]).map(strip).concat(oE,[oPlc])};
 }
 function runPlaceboControl(v){return{passed:v.val_seeds_failed===12&&v.val_placebo.loo_mae>v.val_final.loo_mae&&v.val_placebo.wf_mae>v.val_final.wf_mae&&v.odds_seeds_failed===12&&v.odds_placebo.cv_auc<v.odds_final.cv_auc&&v.odds_placebo.cv_brier>v.odds_final.cv_brier&&v.odds_placebo.wf_brier>v.odds_final.wf_brier,seeds:12,val_seeds_failed:v.val_seeds_failed,odds_seeds_failed:v.odds_seeds_failed};}
 function selectNearestLivePeers(p,peers){
@@ -106,14 +106,16 @@ function catAction(p,ch,cap){
 }
 function evalFarmTier(p,ageDays,imp,pTok,prm,cap,gas){
   var g7=p.change_7d===null?0:p.change_7d,out=p.change_7d!==null&&p.change_7d<=-10,mo=p.change_7d!==null&&p.change_7d>-10&&p.change_7d<=-3;
-  var df=r3(1+(cl(g7,0,60)/100)*prm.dil_sensitivity),hd=(ageDays!==null&&ageDays<180)||g7>=20?60:(ageDays!==null&&ageDays<365?45:30),wk=Math.max(4,Math.floor(hd/7)),tg=r2(gas.f+gas.e+gas.w*wk+gas.x),cL=(p.category||'').toLowerCase(),ny=/prediction|derivative|payment|insurance/.test(cL);
-  var dr=r2(cap*(0.0004+Math.min(0.015,(cap/Math.max(5e6,p.tvl_usd))*18)+(ny?0.018:0.0065)*(hd/365))),rk=r2(cap*((ageDays!==null&&ageDays<365||out||/dex|derivative/.test(cL)?0.0065:0.0030)*(hd/365)+(mo?0.0005:0)));
-  var sh=cap/Math.max(1,p.tvl_usd*df+cap),gr=r2(imp*prm.airdrop_pool_pct*sh),tc=r2(tg+dr+rk),ne=r2(gr-tc),am=27+wk*5,nph=r2(ne/(am/60)),vd=ne>=15&&nph>=15&&pTok>=0.45?'Strong Farm':(ne>0?'Selective':'Skip');
-  if(out&&vd==='Strong Farm')vd='Selective';
-  return{cap,hold_days:hd,weeks:wk,active_minutes:am,dil_factor:df,outflow_watch:out,mild_outflow:mo,outflow_tag:out?'OUTFLOW WAIT':(mo?'7D OUTFLOW':null),gross_ev_usd:gr,total_gas_usd:tg,drag_usd:dr,risk_usd:rk,total_cost_usd:tc,net_ev_usd:ne,net_per_hr:nph,verdict:vd,share_bps:r2(sh*1e4)};
+  var df=r3(1+(cl(g7,0,60)/100)*prm.dil_sensitivity),hd=ageDays!==null&&ageDays<180?45:30,wk=Math.max(4,Math.floor(hd/7)),tg=r2(gas.f+gas.e+gas.w*wk+gas.x),cL=(p.category||'').toLowerCase(),ny=/prediction|derivative|payment|insurance/.test(cL);
+  var dr=r2(cap*(0.0004+Math.min(0.0055,(cap/Math.max(5e6,p.tvl_usd))*18)+(ny?0.018:0.0065)*(hd/365))),flt=p.change_7d!==null&&p.change_7d<-3?Math.min(0.008,(-g7-3)*0.0004):0;
+  var rk=r2(cap*((ageDays!==null&&ageDays<365||out||/dex|derivative/.test(cL)?0.0065:0.0030)*(hd/365)+flt)),crowd=30e6*Math.max(0,1-p.tvl_usd/50e6);
+  var sh=cap/Math.max(1,p.tvl_usd*df+crowd+cap),gr=r2(imp*prm.airdrop_pool_pct*sh),tc=r2(tg+dr+rk),ne=r2(gr-tc),am=27+wk*5,nph=r2(ne/(am/60));
+  var vd=ne>=15&&nph>=20&&pTok>=0.45&&p.change_7d!==null&&p.change_7d>=0?'Strong Farm':(ne>0?'Selective':'Skip');
+  if(out&&ne<25)vd='Skip';
+  return{cap,hold_days:hd,weeks:wk,active_minutes:am,dil_factor:df,outflow_watch:out,mild_outflow:mo,outflow_tag:out?'WAIT <=-10%':(mo?'OUTFLOW WATCH':null),gross_ev_usd:gr,total_gas_usd:tg,drag_usd:dr,risk_usd:rk,total_cost_usd:tc,net_ev_usd:ne,net_per_hr:nph,verdict:vd,share_bps:r2(sh*1e4)};
 }
 function rowDriver(p,ageDays,pTok,fm){
-  if(fm.outflow_watch)return'WAIT · Outflow <=-10%';if(fm.mild_outflow)return'7d Outflow ('+p.change_7d.toFixed(1)+'%)';
+  if(fm.outflow_watch)return'WAIT · Outflow <=-10%';if(fm.mild_outflow)return'Outflow Watch ('+p.change_7d.toFixed(1)+'%)';
   if(fm.verdict==='Strong Farm'&&fm.net_per_hr>=35)return'Top $/hr · '+(pTok>=0.65?'High odds':fm.chain);
   if(fm.verdict==='Strong Farm')return'Strong ROI · '+fm.chain;if(p.tvl_usd>=1e9)return'Mega-TVL dilution';
   if(fm.verdict==='Skip'&&fm.total_gas_usd>=15)return fm.chain+' gas drag';if(ageDays!==null&&ageDays<120)return'Early ('+ageDays+'d)';
@@ -123,7 +125,7 @@ function buildCostedFarmPlan(p,ageDays,imp,pTok,params,capScale){
   var prm=params||DEFAULT_PARAMS,sc=capScale||1,cs=pickChains(p.chains),ch=cs.p,sec=cs.s,gas=gasOf(ch),g7=p.change_7d===null?0:p.change_7d;
   var tiers=prm.tier_caps_usd.map(c=>evalFarmTier(p,ageDays,imp,pTok,prm,Math.round(c*sc),gas)),m=tiers[1],rem=Math.max(2,m.weeks-2),a=catAction(p,ch,m.cap),secN=sec?` + $${Math.round(m.cap*0.2)} on ${sec}`:'';
   var reg=p.change_7d===null?'No 7d feed':g7>=20?'Surge (60d hold)':g7>=3?'Healthy inflow':m.outflow_watch?'Outflow <=-10%':m.mild_outflow?'7d Outflow Dip':'Steady';
-  var sched=[['Day 0',`Isolate wallet; check ${p.name} contracts.`,0,0,0,5],['Day 0',`Fund $${m.cap} USDC on ${ch} (${gas.tier}).`,1,gas.f,m.cap,5],['Day 1',a.e,2,gas.e,m.cap,12],['Day 7',a.w1,1,gas.w,m.cap,5],['Day 14',a.wN.replace(' weekly','')+secN+'.',sec?2:1,gas.w,m.cap,5],[`Days 21–${m.weeks*7}`,`${a.wN} (${rem} cycles).`,rem,r2(gas.w*rem),m.cap,rem*5],[`Day ${m.hold_days}`,`${a.r} Confirm snapshot.`,0,0,m.cap,10],[`Day ${m.hold_days+1}`,`Log $${m.total_cost_usd.toFixed(2)} cost; unwind.`,1,gas.x,0,5]].map(x=>({day:x[0],action:x[1],tx:x[2],gas:x[3],cap:x[4],min:x[5]}));
+  var sched=[['Day 0',`Isolate wallet; check ${p.name} contracts.`,0,0,0,5],['Day 1',`Fund $${m.cap} USDC on ${ch} (${gas.tier}).`,1,gas.f,m.cap,5],['Day 2',a.e,2,gas.e,m.cap,12],['Day 7',a.w1,1,gas.w,m.cap,5],['Day 14',a.wN.replace(' weekly','')+secN+'.',sec?2:1,gas.w,m.cap,5],[`Days 21–${m.weeks*7}`,`${a.wN} (${rem} cycles).`,rem,r2(gas.w*rem),m.cap,rem*5],[`Day ${m.hold_days}`,`${a.r} Confirm snapshot.`,0,0,m.cap,10],[`Day ${m.hold_days+1}`,`Log $${m.total_cost_usd.toFixed(2)} total friction ($${m.total_gas_usd.toFixed(2)} gas + $${m.drag_usd.toFixed(2)} drag + $${m.risk_usd.toFixed(2)} risk); reconcile claim.`,1,gas.x,0,5]].map(x=>({day:x[0],action:x[1],tx:x[2],gas:x[3],cap:x[4],min:x[5]}));
   var steps=sched.map(st=>{var s=`${st.day} | ${st.action} (${st.tx} tx). Cost: $${st.gas.toFixed(2)} gas${st.cap>0?' + $'+st.cap+' cap':''}. Time: ${st.min}m.`;return s.length>600?s.slice(0,596)+'...':s.length<20?s+' Verify portal.':s;});
   return{meta:cp(m,{chain:ch,chain_tier:gas.tier,secondary_chain:sec,capital_usd:m.cap,total_tx:sum(sched,x=>x.tx),growth_regime:reg,tiers,schedule:sched}),steps};
 }
